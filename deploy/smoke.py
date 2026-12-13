@@ -72,6 +72,11 @@ def main():
             created.append(credentials)
             assert client.request("/auth/login", credentials)["name"] == name
         path = "/v1/practice/"
+        temp = path + "short-term/day"
+        assert a.request(temp, {"text": "Pack lunch"})["notes"] == ["Pack lunch"]
+        assert not b.request(temp)["notes"]
+        assert not a.request(path + "memories")
+        assert not a.request(temp, method="DELETE")["notes"]
         note = a.request(
             path + "memories", {"text": "I am building Cortex using Python."}
         )

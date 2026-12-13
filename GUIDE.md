@@ -18,6 +18,7 @@ For a safe demo, run `.venv/bin/python -m examples.release_demo` in another term
 
 | Release | Experiment | Where to look |
 |---|---|---|
+| 0.7 | Keep a temporary plan separate from saved notes | [Short-term memory and caching](docs/REDIS.md) |
 | 0.5 | Review a possible conflict and consolidate paraphrases | Import a conversation → FLAN-T5, then Memory digest |
 | 0.6 | Compare five ranking strategies and see their evidence | Choose Rank fusion or Cross-encoder and open Why this result? |
 | 0.6 | Follow a typed path through several notes | Knowledge graph → Trace path |
@@ -131,6 +132,7 @@ All paths below start with `/v1/{profile}`. Use practice or personal to share da
 
 | Method | Path | Input |
 |---|---|---|
+| GET / POST / DELETE | /short-term/{thread} | Read, append a text field or clear one Redis thread. Returns notes and remaining_ms |
 | GET / POST | /memories | List current notes or save a text field |
 | PATCH | /memories/{id} | text, expected_version for stale edit detection |
 | POST | /observe | New messages, optional event_id and dry_run. Returns add, update, skip or review decisions |

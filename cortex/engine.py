@@ -70,6 +70,7 @@ def public(row):
 class Memory:
     def __init__(self, path="data/cortex.sqlite", encoder=None):
         self.encoder = encoder or Encoder()
+        self.temporary = None
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
@@ -267,6 +268,11 @@ class Memory:
                 "DELETE FROM memories WHERE profile=? AND id=?", (profile, key)
             ).rowcount
 
+    def query_vector(self, profile, query):
+        if self.temporary is None:
+            return self.encoder.encode(query)
+        return self.temporary.vector(profile, query, self.encoder.encode)
+
     def search(self, profile, query, limit=5, minimum=0.25, mode="hybrid", as_of=None):
         if (
             mode not in {"semantic", "keyword", "hybrid", "fusion", "advanced"}
@@ -279,7 +285,7 @@ class Memory:
             from .retrieval import advanced
 
             return advanced(self, profile, query, limit, minimum, as_of, mode)
-        query_vector = self.encoder.encode(query)
+        query_vector = self.query_vector(profile, query)
         terms = words(query)
         matches = []
         for row in self._active(profile, as_of):

@@ -5,6 +5,7 @@ This is a small, single-host deployment. One FastAPI process owns sessions and r
 ```text
 HTTPS → Caddy → private network → FastAPI → notebook volume
                                          → local ONNX models
+                                         → private Redis 7.4
 ```
 
 ## Local deployment in this workspace
@@ -33,7 +34,7 @@ Use a Linux host with Docker Compose and Python 3.14. First run the model setup 
 ```bash
 python3 setup_model.py
 python3 -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-docker build --network=none -t cortex-memory:0.6 .
+docker build --network=none -t cortex-memory:0.7 .
 docker compose -p cortexlab03 config -q
 docker compose -p cortexlab03 up -d --wait --no-build
 COMPOSE_PROJECT_NAME=cortexlab03 python3 deploy/smoke.py
@@ -91,3 +92,9 @@ Verify a known account, its current notes and an older version in the restored c
 ## Limits and monitoring
 
 Check container health, available disk space and failed logins. The login limiter permits six attempts per username and forty overall in a rolling minute, including successful logins. It resets at process restart. A shared network deployment still needs independent operational monitoring and network abuse controls. Session storage is in memory. Restarting loses sessions but keeps notebooks. Do not add workers or replicas without moving session and rate-limit state into a shared service. SQLite and full vector scans suit a modest notebook collection. This deployment has no high availability or automated offsite backup.
+
+## Redis in v0.7
+
+Compose starts Redis on the internal network with no published port. The API uses the service name `redis`. Snapshots and append-only persistence are disabled. Restarting Redis clears temporary threads and cached vectors. SQLite backups omit these values. A restored copy needs its own Redis instance to avoid sharing a namespace with the original.
+
+At the 64 MiB Redis limit the service rejects new writes rather than evicting live plans. Durable search continues on cache failure. Refresh a temporary thread before retrying a failed append. Check connectivity using `docker compose -p cortexlab03 exec redis redis-cli ping`. The health flag `redis_configured` indicates configuration only. The HTTPS smoke test exercises actual reads, writes and cross-account isolation.

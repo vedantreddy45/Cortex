@@ -1,10 +1,20 @@
 services:
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    # Disposable memory only. No host port, disk snapshots or append-only log.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    tmpfs: ["/data:size=16m"]
+    mem_limit: 128m
+    networks: [private]
   api:
     build: .
-    image: cortex-memory:0.6
+    depends_on: [redis]
+    image: cortex-memory:0.7
     restart: unless-stopped
     environment:
       CORTEX_HOST: ${CORTEX_HOST:-localhost}
+      CORTEX_REDIS_URL: redis://redis:6379/0
     volumes:
       - notebooks:/data
     read_only: true

@@ -80,10 +80,12 @@ def advanced(memory, profile, query, limit, minimum, as_of, mode):
     rows = memory._active(profile, as_of)
     if not rows:
         return []
-    original = memory.encoder.encode(query)
+    original = memory.query_vector(profile, query)
     expanded = rewrite(query)
     try:
-        alternate = original if query == expanded else memory.encoder.encode(expanded)
+        alternate = (
+            original if query == expanded else memory.query_vector(profile, expanded)
+        )
     except ValueError:
         # The original fit the tokenizer but the expansion exceeded its budget.
         expanded, alternate = query, original

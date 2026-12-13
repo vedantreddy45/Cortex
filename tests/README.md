@@ -87,3 +87,13 @@ The [deployment check](../deploy/smoke.py) also submits two turns over HTTPS and
 [The new suite](test_intelligence.py) exercises real FLAN-T5 and cross-encoder inference. Controlled scores isolate the replacement gate from model variation. Cases include contradictory statements, numeric differences, C versus C++, pinning a stale version, account boundaries, graph cycles, time travel, identical ranks and concurrent ranking.
 
 The Chrome check additionally verifies explicit language-model review, token counts, pinned feedback, a ranking explanation and typed path traversal. The production smoke test checks both lazy model loads inside the container. To reproduce the small quality comparison independently run `.venv/bin/python -m benchmarks.run`.
+
+## Redis edge cases
+
+Use the disposable Redis container in [lesson 16](../docs/REDIS.md), then run the suite with the test URL.
+
+```bash
+CORTEX_TEST_REDIS_URL=redis://127.0.0.1:6380/0 .venv/bin/python -m pytest -q
+```
+
+Without that variable, real Redis cases skip and fallback tests still run. CI supplies a fresh Redis service. Tests cover expiration without renewal, concurrent appends, malformed cache entries, fresh results after edits and deletes, thread and database boundaries, and SDK and MCP calls. The Compose smoke test checks account isolation. Never point tests at a production service.

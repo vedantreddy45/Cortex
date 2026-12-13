@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.7.0 · Short-term memory
+
+- Added an optional five-minute Redis query embedding cache. Search still reads SQLite for each request.
+- Added bounded 30-minute threads in the dashboard, REST API, Python client and HTTP-backed MCP server.
+- Added a private Redis service in Compose, real Redis tests in CI and [lesson 16](docs/REDIS.md).
+- Existing notebook data stays in place. Restarting the API signs account users out. Plain local mode and the direct Codex notebook work without a Redis service.
+
 ## 0.6.0 · Advanced retrieval
 
 - Added explicit query expansion, reciprocal rank fusion, graph evidence and an optional quantized cross-encoder. The three original modes retain their behavior. Hybrid remains the default.

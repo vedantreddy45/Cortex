@@ -5,9 +5,9 @@
 
 Save a fact. Ask in different words. See the sentence behind the answer.
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Screenshots](#screenshots) · [15 lessons](docs/LEARN.md) · [Lab manual](GUIDE.md)
+[Quick start](#quick-start) · [Architecture](#architecture) · [Screenshots](#screenshots) · [16 lessons](docs/LEARN.md) · [Lab manual](GUIDE.md)
 
-<sub>v0.6.0 &nbsp; · &nbsp; Python 3.14 &nbsp; · &nbsp; FastAPI &nbsp; · &nbsp; SQLite &nbsp; · &nbsp; ONNX Runtime</sub>
+<sub>v0.7.0 &nbsp; · &nbsp; Python 3.14 &nbsp; · &nbsp; FastAPI &nbsp; · &nbsp; SQLite &nbsp; · &nbsp; Redis (optional) &nbsp; · &nbsp; ONNX Runtime</sub>
 
 </div>
 
@@ -46,6 +46,12 @@ Open [the memory lab](http://127.0.0.1:8000) and choose an empty **Practice** no
 
 For a repeatable demo without saving anything to your notebook, open a second terminal in the project folder and run `.venv/bin/python -m examples.release_demo`. Stop the server with Ctrl+C.
 
+## Short-term memory with Redis
+
+Planning a picnic? Save a long-term preference in the notebook and put “Meet at gate 3” in **Short-term memory**. Each thread holds the last 20 notes and expires 30 minutes after it starts. Redis also reuses the calculation for a repeated question for five minutes. Cortex still checks your latest saved facts every time.
+
+[Try the Redis lesson](docs/REDIS.md) or use the [Docker stack](deploy/README.md). The basic quick start above works without Redis.
+
 ## Architecture
 
 ```mermaid
@@ -58,6 +64,8 @@ flowchart TB
     Review --> Embed["MiniLM creates a vector"]
     Embed --> DB[("SQLite · notes, vectors and history")]
     DB --> Rank["Rank matching notes"]
+    API -. temporary notes .-> Redis[("Redis · optional")]
+    Read -. reuse query vector .-> Redis
     Read --> Rank
     DB --> Graph["Build links from sentences"]
     Graph -. optional .-> Rank
@@ -103,6 +111,7 @@ Hybrid stayed fast and avoided false matches on this small, hand-written set. Tr
 |---|---|
 | [Lessons 1–7](docs/LEARN.md) | See how Cortex finds a note when you use different words. |
 | [Lessons 8–15](docs/ADVANCED.md) | Change a ranking signal and trace the effect on a search result. |
+| [Lesson 16](docs/REDIS.md) | Give a plan an expiry time and test what happens when Redis stops. |
 | [Lab manual](GUIDE.md) | Edit a fact, then ask the same question in an earlier snapshot. |
 | [Tests](tests/README.md) | Check what happens when two clients edit the same version. |
 | [Portfolio walkthrough](docs/PORTFOLIO.md) | Present a three-minute demo and explain one failure. |

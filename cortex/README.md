@@ -111,3 +111,7 @@ A regular expression cannot understand all hypotheticals, quoted speech, names, 
 ## 10. Read the intelligence and retrieval layers
 
 Start in [neural.py](neural.py) for the ONNX input arrays. Follow the review and compression policy in [intelligence.py](intelligence.py), then rank a question in [retrieval.py](retrieval.py). Use the worked examples and formulas in [lessons 8–15](../docs/ADVANCED.md). See [the benchmark](../benchmarks/README.md) for a case where the added compute did not improve the result.
+
+## Redis and the lifetime of data
+
+[Temporary](temporary.py) stores expiring threads and query embeddings. Follow [lesson 16](../docs/REDIS.md) to compare the Redis deadline with a durable SQLite version.

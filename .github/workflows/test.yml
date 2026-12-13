@@ -6,6 +6,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    env:
+      CORTEX_TEST_REDIS_URL: redis://127.0.0.1:6379/0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,7 +31,7 @@ jobs:
 
       - run: docker compose config -q
       - run: python -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-      - run: docker build --network=none -t cortex-memory:0.6 .
+      - run: docker build --network=none -t cortex-memory:0.7 .
       - run: docker compose up -d --no-build --wait --wait-timeout 100
       - run: python deploy/smoke.py --restart
       - if: always()

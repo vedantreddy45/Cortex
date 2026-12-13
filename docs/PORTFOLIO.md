@@ -20,6 +20,7 @@ Cortex gives an AI assistant a private notebook that survives restarts. Each fac
 ```mermaid
 flowchart LR
   A[Dashboard or Python SDK] --> B[FastAPI and account scope]
+  B -. optional .-> R[Redis cache and temporary threads]
   C[MCP client] --> A
   B --> D[Quote review or automatic rules]
   D --> E[MiniLM embeddings]
@@ -37,7 +38,7 @@ The Codex launcher is an alternate single-user adapter that calls the engine dir
 
 ## Sample project description
 
-Implemented a local AI memory service with versioned SQLite storage, FastAPI, a Python SDK and 11 MCP tools. Compared five retrieval strategies on 28 authored questions. Fusion retrieved the expected first result for 20 of 20 answerable questions and produced one false match across eight unanswered questions. Added source-preserving compression and regression tests for account boundaries, stale writes and graph cycles.
+Implemented a local AI memory service with versioned SQLite storage, FastAPI, a Python SDK and 14 HTTP-backed MCP tools and optional Redis memory. Compared five retrieval strategies on 28 authored questions. Fusion retrieved the expected first result for 20 of 20 answerable questions and produced one false match across eight unanswered questions. Added source-preserving compression and regression tests for account boundaries, stale writes and graph cycles.
 
 Adapt this wording to your own contributions. Describe which parts you built, studied, tested and changed yourself, including assistance from Codex. Do not imply independent model training or production traffic.
 

@@ -20,6 +20,20 @@ def check(page):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("dialog", lambda dialog: dialog.accept())
     page.goto("/")
+    if os.getenv("CORTEX_TEST_REDIS_URL"):
+        page.click("#scratch summary")
+        page.fill("#draft", "Pack lunch")
+        page.click("#jot .primary")
+        page.locator("#recent li").wait_for()
+        page.select_option("#profile", "personal")
+        page.click("#scratch summary")
+        page.get_by_text("No temporary notes.").wait_for()
+        page.select_option("#profile", "practice")
+        page.click("#scratch summary")
+        page.locator("#recent li").wait_for()
+        page.click("#clearScratch")
+        page.get_by_text("No temporary notes.").wait_for()
+        page.click("#scratch summary")
     page.click("#examples")
     page.wait_for_selector("#result .match")
     assert "RNNs" in page.inner_text("#result")
@@ -136,7 +150,12 @@ def exercise(mode, workflow):
             for name in ("alice", "bobby"):
                 Accounts(path).manage(name, "create", "test only password")
         server = uvicorn.Server(
-            uvicorn.Config(create_app(path, mode=mode), log_level="warning")
+            uvicorn.Config(
+                create_app(
+                    path, mode=mode, redis_url=os.getenv("CORTEX_TEST_REDIS_URL")
+                ),
+                log_level="warning",
+            )
         )
         thread = threading.Thread(
             target=server.run, kwargs={"sockets": [sock]}, daemon=True

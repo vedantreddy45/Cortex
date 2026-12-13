@@ -26,6 +26,7 @@ from .engine import Memory, StaleVersion
 from .graph import graph
 from .ingest import ProviderError, classify_unknown, extract
 from .intelligence import language_preview
+from .temporary import Unavailable, attach
 
 Text = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
@@ -114,7 +115,12 @@ class Context(BaseModel):
 
 
 def create_app(
-    database="data/cortex.sqlite", key=None, model=None, mode="local", host=None
+    database="data/cortex.sqlite",
+    key=None,
+    model=None,
+    mode="local",
+    host=None,
+    redis_url=None,
 ):
     if mode not in {"local", "accounts", "production"}:
         raise ValueError("Unknown CORTEX_MODE.")
@@ -130,11 +136,16 @@ def create_app(
         app.state.classifier = Classifier(app.state.memory.encoder)
         if shared:
             app.state.accounts = Accounts(database)
-        yield
+        temporary = attach(app.state.memory, redis_url) if redis_url else None
+        try:
+            yield
+        finally:
+            if temporary:
+                temporary.client.close()
 
     app = FastAPI(
         title="Cortex",
-        version="0.6.0",
+        version="0.7.0",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -245,6 +256,7 @@ def create_app(
             db.execute("SELECT 1 FROM memories LIMIT 1")
         return {
             "ready": True,
+            "redis_configured": bool(redis_url),
             "version": app.version,
             "accounts": shared,
             "key_required": bool(key) and not shared,
@@ -252,6 +264,34 @@ def create_app(
         }
 
     api = APIRouter(prefix="/v1/{profile}")
+
+    @app.exception_handler(Unavailable)
+    async def unavailable(request, exc):
+        return JSONResponse(
+            {
+                "detail": "Temporary memory unavailable. Check Redis and refresh before retrying."
+            },
+            status_code=503,
+        )
+
+    def temporary():
+        store = app.state.memory.temporary
+        if store is None:
+            raise Unavailable
+        return store
+
+    # A thread is scoped inside the authenticated profile, never a global room.
+    @api.get("/short-term/{thread}")
+    def recent(profile: Scoped, thread: Profile):
+        return temporary().thread(profile, thread)
+
+    @api.post("/short-term/{thread}")
+    def jot(profile: Scoped, thread: Profile, note: Note):
+        return temporary().thread(profile, thread, "add", note.text)
+
+    @api.delete("/short-term/{thread}")
+    def clear_recent(profile: Scoped, thread: Profile):
+        return temporary().thread(profile, thread, "clear")
 
     @api.get("/memories")
     def listing(profile: Scoped):
@@ -380,4 +420,5 @@ app = create_app(
     os.getenv("CORTEX_OLLAMA_MODEL"),
     mode,
     os.getenv("CORTEX_HOST"),
+    os.getenv("CORTEX_REDIS_URL"),
 )

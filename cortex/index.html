@@ -317,12 +317,14 @@
       align-items: start;
       gap: 14px;
     }
+    #scratch,
     #digestPanel {
       border: 1px solid #d9dfd6;
       border-radius: 16px;
       background: #fff;
       padding: 17px 22px;
     }
+    #scratch summary,
     #digestPanel summary {
       font-size: 17px;
     }
@@ -434,6 +436,30 @@
         Save a fact, ask in different words, and see how the model finds it.
       </p>
       <div id="status" role="status"></div>
+      <details id="scratch" hidden>
+        <summary>Short-term memory</summary>
+        <p>
+          Private to this notebook · Last 20 notes · All expire 30 minutes after
+          the first note. Redis may restart sooner. Keep sensitive information
+          out.
+        </p>
+        <form class="tools" id="jot">
+          <label
+            >Temporary note
+            <input
+              id="draft"
+              required
+              maxlength="800"
+              autocomplete="off"
+              placeholder="Pack lunch"
+          /></label>
+          <button class="primary">Add temporarily</button>
+          <button type="button" id="reloadScratch">Refresh</button>
+          <button type="button" id="clearScratch">Clear thread</button>
+        </form>
+        <p id="deadline" role="status"></p>
+        <ol id="recent"></ol>
+      </details>
       <div class="labrow">
         <details id="digestPanel">
           <summary>Memory digest</summary>
@@ -810,7 +836,56 @@
       e.preventDefault();
       run(search);
     };
+    // Ignore late replies after a notebook switch, including a switch back.
+    let revision = 0,
+      expiry;
+    function hideRecent() {
+      revision++;
+      clearTimeout(expiry);
+      $("recent").replaceChildren();
+      $("deadline").textContent = "";
+    }
+    async function scratch(method = "GET") {
+      hideRecent();
+      const request = revision,
+        start = Date.now(),
+        draft = $("draft").value;
+      const data = await api(
+        "short-term/dashboard",
+        method,
+        method === "POST" ? { text: draft } : undefined,
+      );
+      if (request !== revision) return;
+      if (method === "POST" && draft === $("draft").value)
+        $("draft").value = "";
+      const left = data.remaining_ms - (Date.now() - start);
+      if (left <= 0) {
+        $("deadline").textContent = "No temporary notes.";
+        return;
+      }
+      $("recent").replaceChildren(
+        ...data.notes.map((text) => node("li", text)),
+      );
+      $("deadline").textContent =
+        "Expires by " +
+        new Date(start + data.remaining_ms).toLocaleTimeString();
+      expiry = setTimeout(hideRecent, left);
+    }
+    $("scratch").ontoggle = () =>
+      $("scratch").open ? run(() => scratch()) : hideRecent();
+    $("reloadScratch").onclick = () => run(() => scratch());
+    $("jot").onsubmit = (e) => {
+      e.preventDefault();
+      run(() => scratch("POST"));
+    };
+    $("clearScratch").onclick = () => {
+      if (confirm("Clear temporary notes for this notebook's dashboard?"))
+        run(() => scratch("DELETE"));
+    };
     $("profile").onchange = () => {
+      hideRecent();
+      $("draft").value = "";
+      $("scratch").open = false;
       reset();
       setSnapshot(null);
       $("transcript").value = "";
@@ -865,6 +940,7 @@
         $("who").textContent = account;
         $("logout").hidden = false;
       }
+      $("scratch").hidden = !health.redis_configured;
       $("workspace").hidden = false;
       if (health.ollama) $("method").add(new Option("Local Ollama", "ollama"));
       if (health.key_required) key = prompt("Cortex key") || "";

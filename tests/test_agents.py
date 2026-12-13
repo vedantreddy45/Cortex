@@ -1,6 +1,7 @@
 """Real HTTP + subprocess MCP tests. No mocks of the protocol or SDK."""
 
 import asyncio
+import os
 import socket
 import sys
 import threading
@@ -26,7 +27,12 @@ def url(tmp_path_factory):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         server = uvicorn.Server(
-            uvicorn.Config(create_app(db, mode="accounts"), log_level="error")
+            uvicorn.Config(
+                create_app(
+                    db, mode="accounts", redis_url=os.getenv("CORTEX_TEST_REDIS_URL")
+                ),
+                log_level="error",
+            )
         )
         thread = threading.Thread(
             target=server.run, kwargs={"sockets": [sock]}, daemon=True
@@ -49,6 +55,12 @@ def test_sdk(url):
         MemoryClient(url, username="alice", password=PASSWORD) as a,
         MemoryClient(url, username="bobby", password=PASSWORD) as b,
     ):
+        if os.getenv("CORTEX_TEST_REDIS_URL"):
+            a.jot("trip", "Bring water")
+            assert not b.recent("trip")["notes"]
+            b.clear_recent("trip")
+            assert a.recent("trip")["notes"] == ["Bring water"]
+            a.clear_recent("trip")
         home = a.observe("I live in Pune.", event_id="1")["decisions"][0]
         mid = home["id"]
         assert a.observe("I live in Pune.", event_id="1")["replayed"]
@@ -133,6 +145,9 @@ async def conversation(url):
             "memory_digest",
             "trace_path",
             "set_priority",
+            "jot",
+            "recent",
+            "clear_recent",
         }
 
         async def call(name, **kwargs):
@@ -140,6 +155,13 @@ async def conversation(url):
             assert not result.isError, result.content
             return result.structuredContent
 
+        if os.getenv("CORTEX_TEST_REDIS_URL"):
+            await call("jot", thread="trip", text="Pack lunch")
+            assert (await call("recent", thread="trip"))["notes"] == ["Pack lunch"]
+            assert (await session.call_tool("clear_recent", {"thread": "trip"})).isError
+            assert not (await call("clear_recent", thread="trip", confirm=True))[
+                "notes"
+            ]
         note = await call("remember", text="I live in Pune.")
         mid = note["id"]
         updated = await call("observe", text="I moved to Mumbai.", event_id="turn2")

@@ -101,3 +101,7 @@ When you can explain why search still works after a restart, why two different s
 ## Continue with the v0.5 and v0.6 labs
 
 Go to [lessons 8–15](ADVANCED.md) for FLAN-T5 scoring, semantic consolidation, retention, rank fusion, cross-encoders, graph traversal and a final project. The [benchmark report](../benchmarks/README.md) includes questions where Cortex should return nothing.
+
+## Lesson 16
+
+[Build a temporary shopping or picnic list](REDIS.md) and see why the same question can have a different answer after a move.

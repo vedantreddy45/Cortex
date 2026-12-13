@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cortex-memory-client"
-version = "0.6.0"
+version = "0.7.0"
 description = "Python and MCP clients for the Cortex notebook API"
 requires-python = ">=3.11"
 dependencies = ["httpx>=0.27.1,<1"]
@@ -18,3 +18,6 @@ cortex-mcp = "cortex_sdk.server:main"
 
 [tool.setuptools]
 packages = ["cortex_sdk"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

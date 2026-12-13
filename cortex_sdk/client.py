@@ -23,6 +23,12 @@ def note_id(value):
     return "memories/" + value
 
 
+def thread_path(thread):
+    if not isinstance(thread, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,48}", thread):
+        raise ValueError("Expected a short thread name.")
+    return "short-term/" + thread
+
+
 class MemoryClient:
     def __init__(
         self,
@@ -118,6 +124,16 @@ class MemoryClient:
             return response.json()
         except ValueError:
             raise CortexError("Expected a JSON response from Cortex.") from None
+
+    def jot(self, thread, text):
+        """Append to a temporary thread without writing to the notebook."""
+        return self._request("POST", thread_path(thread), json={"text": text})
+
+    def recent(self, thread):
+        return self._request("GET", thread_path(thread))
+
+    def clear_recent(self, thread):
+        return self._request("DELETE", thread_path(thread))
 
     def remember(self, text: str):
         """Explicitly save one reviewed note. For automatic decisions use observe."""

@@ -1,6 +1,6 @@
 # Cortex Python SDK and MCP bridge
 
-Both clients call a running Cortex v0.6 API. Neither opens a SQLite file or loads MiniLM. This keeps authentication, notebook selection, automatic decisions and historical versions consistent with the web app.
+Both clients call a running Cortex v0.7 API. Neither opens a SQLite file or loads MiniLM. This keeps authentication, notebook selection, automatic decisions and historical versions consistent with the web app.
 
 ## Installation
 
@@ -59,6 +59,9 @@ with MemoryClient(profile="lesson_04") as memory:
 | digest | memory_digest | Group equivalent notes within a token budget |
 | trace | trace_path | Follow a sequence of typed graph links |
 | rate | set_priority | Pin or lower one version with user feedback |
+| jot | jot | Append to a temporary Redis thread |
+| recent | recent | Read a thread and its remaining time |
+| clear_recent | clear_recent | Clear a thread with MCP confirmation |
 | preview | — | Get review-only language model suggestions |
 | ask | — | Return the closest matching quote and evidence through the SDK |
 
@@ -122,3 +125,9 @@ with MemoryClient(profile="retrieval_lab") as memory:
 ```
 
 Use mode="fusion" for rank fusion without the extra model. A digest may reveal unrelated facts. Request it only when the user wants a notebook summary. Preview is read-only. Review suggested replacements before applying update with the returned target and expected version.
+
+## Temporary threads in v0.7
+
+The HTTP-backed MCP server adds three tools matching the Python methods `jot(thread, text)`, `recent(thread)` and `clear_recent(thread)`. The MCP clear tool also requires `confirm=true`. Thread names accept 1–48 letters (ASCII), digits, underscores or hyphens. Each note accepts 1–800 characters. A response contains `notes` in insertion order and `remaining_ms`. The empty response has an empty list and zero remaining time.
+
+Read [the example and expiry rules](../docs/REDIS.md). The tools need a Redis-enabled API. An unavailable store returns status 503. The independent, offline Codex adapter keeps its existing 11 tools.

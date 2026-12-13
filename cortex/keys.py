@@ -15,6 +15,7 @@ READ_POSTS = {
     "digest",
     "learning_journey",
     "inspect_decision",
+    "review_pairs",
 }
 
 

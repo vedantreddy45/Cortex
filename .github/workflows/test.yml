@@ -44,9 +44,10 @@ jobs:
       - run: python portfolio/package.py
 
       - run: docker compose config -q
+      - run: docker compose -f compose.yaml -f compose.monitor.yaml config -q
       - run: >-
           python -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-      - run: docker build --network=none -t cortex-memory:0.10-dev .
+      - run: docker build --network=none -t cortex-memory:0.11-dev .
       - run: docker compose up -d --no-build --wait --wait-timeout 100
       - run: python deploy/smoke.py --restart
       - if: always()

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from .engine import StaleVersion, clean, public
 from .ingest import PRIVATE, topic
+from .migrations import VISIBLE
 from .storage import lock_profile
 
 # Similarity helps retrieval, but "I like tea" and "I dislike tea" may be
@@ -183,9 +184,24 @@ def observe(memory, profile, messages, *, event_id=None, dry_run=False):
         rows = [
             public(r)
             for r in db.execute(
-                "SELECT * FROM memories WHERE profile=? AND active=1", (profile,)
+                "SELECT * FROM memories WHERE profile=? AND active=1 AND " + VISIBLE,
+                (profile,),
             )
         ]
+        # A later turn can reintroduce a previously rejected value. Ask for
+        # review instead of silently reversing a choice or hitting a unique key.
+        hidden = set()
+        keepers = set()
+        for row in db.execute(
+            """SELECT r.keeper,m.text FROM resolutions r
+                JOIN memories m ON m.profile=r.profile AND m.id=r.hidden
+                AND m.version=r.hidden_version WHERE r.profile=?""",
+            (profile,),
+        ):
+            keepers.add(row["keeper"])
+            old = parse(row["text"])
+            if old:
+                hidden.add((old.kind, old.value))
         seen = set()
         for turn, fact, vector in prepared:
             key = (fact.kind, fact.value)
@@ -196,6 +212,11 @@ def observe(memory, profile, messages, *, event_id=None, dry_run=False):
                 fact.kind in {"home", "name", "study"} and len(values[fact.kind]) > 1
             )
             action, target = decide(fact, rows, conflict)
+            has_choice = (action == "update" and target["id"] in keepers) or (
+                action != "skip" and key in hidden
+            )
+            if has_choice:
+                action, target = "review", None
             decision = {
                 "turn": turn,
                 "action": action,
@@ -212,6 +233,10 @@ def observe(memory, profile, messages, *, event_id=None, dry_run=False):
                 "text": fact.text,
                 "kind": fact.kind,
             }
+            if has_choice:
+                decision["reason"] = (
+                    "Review the saved resolution before changing this fact."
+                )
             if target:
                 decision.update(id=target["id"], version=target["version"])
             if not dry_run and action in {"add", "update"}:
@@ -224,6 +249,10 @@ def observe(memory, profile, messages, *, event_id=None, dry_run=False):
                         replace_id=target["id"], expected_version=target["version"]
                     )
                 saved = memory._write(db, profile, item, fact.text, vector)
+                if saved["duplicate"]:
+                    decision.update(
+                        action="skip", reason="This exact source is already stored."
+                    )
                 decision.update(id=saved["id"], version=saved["version"])
             decisions.append(decision)
         # The receipt and writes share a transaction. Re-delivery after a newer

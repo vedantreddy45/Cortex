@@ -10,13 +10,17 @@ services:
   api:
     build: .
     depends_on: [redis]
-    image: cortex-memory:0.10-dev
+    image: cortex-memory:0.11-dev
     restart: unless-stopped
     environment:
       CORTEX_HOST: ${CORTEX_HOST:-localhost}
+      CORTEX_BACKUP_DIR: /snapshots
+      CORTEX_BACKUP_INTERVAL: ${CORTEX_BACKUP_INTERVAL:-86400}
+      CORTEX_RPM: ${CORTEX_RPM:-240}
       CORTEX_REDIS_URL: redis://redis:6379/0
     volumes:
       - notebooks:/data
+      - snapshots:/snapshots
     read_only: true
     tmpfs:
       - /tmp:size=64m
@@ -50,6 +54,7 @@ networks:
     internal: true
   public: {}
 volumes:
+  snapshots: {}
   notebooks: {}
   certificates: {}
   configuration: {}

@@ -58,6 +58,27 @@ export class Cortex {
   recall(query:string, options:{mode?:Mode; minimum?:number; limit?:number; as_of?:string}={}) {
     return this.#request<Match[]>("search",{...options,query});
   }
+  synthesis() {
+    return this.#request<{text:string; groups:Array<{quote:string;sources:Note[];disputed:boolean}>; unresolved:Note[]; unscanned:number}>("synthesis",undefined,"GET");
+  }
+  consolidate(offset=0,limit=12) {
+    if (!Number.isSafeInteger(offset) || offset<0 || !Number.isInteger(limit) || limit<1 || limit>24) throw Error("Invalid review page");
+    return this.#request<{total:number; offset:number; pairs:Array<{left:Note;right:Note;kind:"duplicate"|"conflict";disagreement:number;recommendation:string}>}>(`consolidate?offset=${offset}&limit=${limit}`);
+  }
+  resolve(keep:Pick<Note,"id"|"version">, hide:Pick<Note,"id"|"version">) {
+    this.#target(keep);
+    this.#target(hide);
+    return this.#request<{token:string; kept:Note; hidden:Note; kind:string}>("resolutions",{
+      keep:{id:keep.id,version:keep.version},hide:{id:hide.id,version:hide.version}
+    });
+  }
+  resolutions() {
+    return this.#request<Array<{token:string;decision:string;kept:string;hidden:string}>>("resolutions",undefined,"GET");
+  }
+  undoResolution(token:string) {
+    if (!/^[a-f0-9]{32}$/.test(token)) throw Error("Invalid resolution token");
+    return this.#request<{restored:boolean}>("resolutions/"+token,undefined,"DELETE");
+  }
   journey(budget=128, as_of?:string) {
     return this.#request<Journey>("journey",{budget,as_of});
   }

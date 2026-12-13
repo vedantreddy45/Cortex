@@ -8,7 +8,7 @@ FROM python:3.14-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 CORTEX_MODE=production CORTEX_DB=/data/cortex.sqlite
 COPY --from=packages /install/ /usr/local/
-RUN mkdir /data && chown 10001:10001 /data && chmod 700 /data
+RUN mkdir /data /snapshots && chown 10001:10001 /data /snapshots && chmod 700 /data /snapshots
 COPY setup_model.py .
 COPY models/ models/
 RUN python setup_model.py

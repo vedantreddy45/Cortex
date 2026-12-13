@@ -503,6 +503,8 @@
       <details id="studio">
         <summary>Memory lab · Journey, decisions and search</summary>
         <div class="tools">
+          <button id="synthesis">FLAN digest</button>
+          <button id="consolidate">Review saved facts</button>
           <button id="journey">Learning journey</button>
           <button id="analytics">Notebook statistics</button>
           <small>Journey uses the digest token budget.</small>
@@ -1247,6 +1249,7 @@
     // would lose microseconds and could exclude the chosen version.
     function setSnapshot(created) {
       asOf = created;
+      $("consolidate").disabled = $("synthesis").disabled = !!created;
       resetGraph();
       $("snapshot").hidden = !created;
       $("when").textContent = created
@@ -1376,6 +1379,59 @@
     // one-hop traversal. Selecting another endpoint lets us explore a second hop.
     // Invalidate pending reads whenever the profile or historical snapshot changes.
     let experimentId = 0;
+    // A review can outlive a profile switch. Never send an old choice to a new profile.
+    async function analyze(offset = 0) {
+      clearExperiment();
+      const seq = experimentId, box = $("findings");
+      box.append(node("p","Comparing saved facts with FLAN…"));
+      const [pairs, saved] = await Promise.all([
+        api("consolidate?offset="+offset, "POST"), api("resolutions")
+      ]);
+      if (seq !== experimentId) return;
+      box.replaceChildren(node("p", pairs.total + " possible matches · " + saved.length + " saved choices"));
+      async function change(path,method,body) {
+        if (seq !== experimentId || asOf) return;
+        clearExperiment();
+        const revision=experimentId;
+        await api(path,method,body);
+        if (revision !== experimentId) return;
+        await refresh();
+        if ($("studio").open && !asOf) await analyze();
+      }
+      for (const pair of pairs.pairs) {
+        const item=node("article","");
+        item.append(node("strong",pair.kind+" · "+pair.recommendation.replaceAll("_"," ")),
+          node("p","FLAN disagreement "+pair.disagreement+" · Choose which quote to use for current recall. Both originals stay in history."));
+        for(const [keep,hide] of [[pair.left,pair.right],[pair.right,pair.left]]) {
+          const ref = r=>({id:r.id,version:r.version});
+          item.append(node("p",keep.text),node("small",citation(keep)),
+            action("Keep this quote",()=>change("resolutions","POST",{keep:ref(keep),hide:ref(hide)})));
+        }
+        box.append(item);
+      }
+      if(offset) box.append(action("Previous",()=>analyze(offset-12)));
+      if(offset+12<pairs.total) box.append(action("Next",()=>analyze(offset+12)));
+      for(const row of saved) {
+        const card=node("article","");
+        card.append(node("p","Using “"+row.kept+"”"),node("p","Hidden from recall · "+row.hidden),
+          action("Undo choice",()=>change("resolutions/"+row.token,"DELETE")));
+        box.append(card);
+      }
+    }
+    $("consolidate").onclick=()=>run(()=>analyze());
+    $("synthesis").onclick=()=>experiment(async out=>{
+      const report=await api("synthesis");
+      out.append(node("p",report.text || "No undisputed supported facts."),
+        node("small",report.unscanned+" older memories outside the 32-note window"));
+      for(const group of report.groups) {
+        const evidence=node("details","");
+        evidence.append(node("summary",(group.disputed?"Needs review · ":"")+group.quote+" · "+group.sources.length+" sources"));
+        for(const row of group.sources) evidence.append(node("p",row.text),node("small",citation(row)));
+        out.append(evidence);
+      }
+      for(const other of report.unresolved) out.append(node("p","Needs review · "+other.text));
+    });
+
     function clearExperiment() {
       experimentId++;
       $("findings").replaceChildren();

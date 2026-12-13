@@ -144,6 +144,11 @@ async def conversation(url):
             "forget",
             "memory_digest",
             "learning_journey",
+            "consolidated_memory",
+            "review_memories",
+            "resolve_memories",
+            "memory_choices",
+            "undo_memory_choice",
             "trace_path",
             "set_priority",
             "jot",
@@ -169,6 +174,7 @@ async def conversation(url):
         assert updated["decisions"][0]["version"] == 2
         assert (await call("recall", query="Mumbai"))["matches"][0]["id"] == mid
         assert (await call("get_context", query="Mumbai"))["ids"] == [mid]
+        assert "Mumbai" in (await call("consolidated_memory"))["text"]
         assert (await call("learning_journey"))["events"] == []
         assert (await call("memory_digest"))["clusters"] == 1
         assert (await call("trace_path", start="You", relations=["lives in"]))["paths"][
@@ -185,6 +191,20 @@ async def conversation(url):
         await call(
             "update_memory", memory_id=mid, text="I live in Delhi.", expected_version=2
         )
+        alternative = await call("remember", text="I live in Berlin.")
+        assert (await call("review_memories"))["total"] == 1
+        args = {
+            "keep_id": mid,
+            "keep_version": 3,
+            "hide_id": alternative["id"],
+            "hide_version": 1,
+        }
+        assert (await session.call_tool("resolve_memories", args)).isError
+        choice = await call("resolve_memories", **args, confirm=True)
+        assert (await call("memory_choices"))["choices"][0]["token"] == choice["token"]
+        assert (await call("undo_memory_choice", token=choice["token"], confirm=True))[
+            "restored"
+        ]
         deletion = {"memory_id": mid, "expected_version": 3}
         assert (await session.call_tool("forget", deletion)).isError
         assert (await call("forget", confirm=True, **deletion))["versions_deleted"] == 3

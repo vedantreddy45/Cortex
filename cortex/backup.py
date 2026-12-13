@@ -41,3 +41,76 @@ if __name__ == "__main__":
     except (sqlite3.Error, OSError, ValueError) as error:
         parser.exit(1, f"Copy failed: {error}\n")
     print("Verified copy:", args.destination)
+
+
+def snapshot(source, folder, keep=7):
+    """Publish only integrity-checked snapshots. Rotate only our own filenames."""
+    import fcntl
+    import re
+    import time
+
+    if keep < 1:
+        raise ValueError("Keep at least one snapshot.")
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (folder / ".cortex.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        dest = folder / f"cortex-{time.time_ns():020d}.sqlite"
+        tmp = dest.with_suffix(".partial")
+        copy_database(source, tmp)
+        tmp.replace(dest)
+        owned = sorted(
+            p
+            for p in folder.iterdir()
+            if re.fullmatch(r"cortex-[0-9]{20}\.sqlite", p.name)
+            and p.is_file()
+            and not p.is_symlink()
+        )
+        for stale in owned[:-keep]:
+            if stale.resolve() != source.resolve():
+                stale.unlink()
+        return dest
+
+
+class Scheduler:
+    """Start on first use, resume the interval across restarts and retry failures."""
+
+    def __init__(self, source, folder, metrics, interval=86400, keep=7):
+        from threading import Event, Thread
+
+        if interval < 60 or keep < 1:
+            raise ValueError("Invalid backup interval or retention.")
+        self.source = Path(source)
+        self.folder = Path(folder)
+        self.metrics = metrics
+        self.interval = interval
+        self.keep = keep
+        self.done = Event()
+        self.thread = Thread(target=self.run, daemon=True, name="sqlite-snapshot")
+
+    def run(self):
+        import time
+
+        while not self.done.is_set():
+            try:
+                stamp = max(
+                    (
+                        p.stat().st_mtime
+                        for p in self.folder.glob("cortex-" + "[0-9]" * 20 + ".sqlite")
+                        if p.is_file() and not p.is_symlink()
+                    ),
+                    default=0,
+                )
+                if not stamp or not 0 <= time.time() - stamp < self.interval:
+                    stamp = (
+                        snapshot(self.source, self.folder, self.keep).stat().st_mtime
+                    )
+                self.metrics.backup(stamp)
+                delay = max(1, stamp + self.interval - time.time())
+            except (OSError, sqlite3.Error, ValueError):
+                self.metrics.backup(None)
+                delay = min(300, self.interval)
+            self.done.wait(delay)
+
+    def stop(self):
+        self.done.set()
+        self.thread.join(timeout=10)

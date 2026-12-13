@@ -4,6 +4,7 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from secrets import compare_digest
+from time import monotonic
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -19,9 +20,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import replication
+from . import consolidation, replication
 from .accounts import NAME, TTL, Accounts, Throttled
 from .automatic import observe
+from .backup import Scheduler
 from .classifier import Classifier
 from .engine import Memory, StaleVersion
 from .graph import graph
@@ -29,6 +31,7 @@ from .ingest import ProviderError, classify_unknown, extract
 from .intelligence import language_preview
 from .journey import journey
 from .keys import READ_POSTS, Keys
+from .operations import Limiter, Metrics
 from .storage import configured
 from .temporary import Unavailable, attach
 
@@ -116,6 +119,16 @@ class Rating(BaseModel):
     priority: int = Field(strict=True, ge=-1, le=1)
 
 
+class Reference(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    version: int = Field(strict=True, ge=1)
+
+
+class Resolution(BaseModel):
+    keep: Reference
+    hide: Reference
+
+
 class Digest(BaseModel):
     budget: int = Field(default=128, ge=1, le=4096)
     as_of: AwareDatetime | None = None
@@ -147,6 +160,10 @@ def create_app(
     host=None,
     redis_url=None,
     background=None,
+    rpm=240,
+    metrics_enabled=False,
+    backup_dir=None,
+    backup_interval=86400,
 ):
     if (
         isinstance(database, str)
@@ -164,6 +181,9 @@ def create_app(
         raise ValueError("Set CORTEX_HOST to the production hostname.")
     cookie = "__Host-cortex" if secure else "cortex_session"
 
+    limiter = Limiter(rpm)
+    metrics = Metrics()
+
     @asynccontextmanager
     async def lifespan(app):
         app.state.memory = Memory(database)
@@ -179,9 +199,15 @@ def create_app(
 
             app.state.worker = Worker(app.state.memory, background)
             app.state.worker.start()
+        scheduler = None
+        if backup_dir and not app.state.memory.pg:
+            scheduler = Scheduler(database, backup_dir, metrics, backup_interval)
+            scheduler.thread.start()
         try:
             yield
         finally:
+            if scheduler:
+                scheduler.stop()
             if app.state.worker:
                 app.state.worker.stop()
             if temporary:
@@ -189,25 +215,50 @@ def create_app(
 
     app = FastAPI(
         title="Cortex",
-        version="0.10.0.dev1",
+        version="0.11.0.dev1",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
     )
     app.add_middleware(
         TrustedHostMiddleware,
-        allowed_hosts=["127.0.0.1", host]
+        allowed_hosts=["127.0.0.1", host] + (["api"] if metrics_enabled else [])
         if secure
         else ["127.0.0.1", "localhost", "testserver"],
     )
 
     @app.middleware("http")
     async def private_responses(request: Request, call_next):
-        response = await call_next(request)
+        start = monotonic()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+        finally:
+            if (
+                request.url.path.startswith(("/v1/", "/auth/"))
+                and request.url.path != "/v1/health"
+            ):
+                metrics.record(status, monotonic() - start)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         return response
+
+    if metrics_enabled:
+
+        @app.get("/internal/metrics")
+        def scrape():
+            return Response(metrics.render(), media_type="text/plain; version=0.0.4")
+
+    def charge(owner):
+        retry = limiter.retry_after(owner)
+        if retry:
+            raise HTTPException(
+                429,
+                "Notebook request limit reached.",
+                headers={"Retry-After": str(retry)},
+            )
 
     def guard(request: Request):
         # A custom header forces cross-origin browser requests to preflight.
@@ -254,6 +305,7 @@ def create_app(
             or request.headers.get("x-cortex-account", identity[1]) != identity[1]
         ):
             raise HTTPException(401, "A signed-in session is required.")
+        charge(identity[0])
         return identity[0], identity[2]
 
     @app.post("/auth/keys")
@@ -290,6 +342,7 @@ def create_app(
                 write and grant["permission"] != "write"
             ):
                 raise HTTPException(403, "Key does not allow this operation.")
+            charge(grant["uid"])
             return grant["uid"] + ":" + profile
         if shared:
             guard(request)
@@ -302,10 +355,12 @@ def create_app(
                 raise HTTPException(401, "Sign in again.")
             # A separator forbidden by Profile makes legacy notebooks disjoint.
             # Never accept an owner ID from a request parameter.
+            charge(identity[0])
             return identity[0] + ":" + profile
         provided = request.headers.get("x-cortex-key", "")
         if not compare_digest(provided.encode(), (key or "local").encode()):
             raise HTTPException(401, "Invalid Cortex key.")
+        charge("local")
         return profile
 
     Scoped = Annotated[str, Depends(namespace)]
@@ -463,6 +518,26 @@ def create_app(
     def context(profile: Scoped, q: Context):
         return app.state.memory.context(profile, **q.model_dump())
 
+    @api.get("/synthesis")
+    def synthesis(profile: Scoped):
+        return consolidation.synthesis(app.state.memory, profile)
+
+    @api.post("/consolidate")
+    def review_pairs(profile: Scoped, offset: int = 0, limit: int = 12):
+        return consolidation.review(app.state.memory, profile, offset, limit)
+
+    @api.get("/resolutions")
+    def resolutions(profile: Scoped):
+        return consolidation.decisions(app.state.memory, profile)
+
+    @api.post("/resolutions")
+    def resolve(profile: Scoped, body: Resolution):
+        return consolidation.resolve(app.state.memory, profile, **body.model_dump())
+
+    @api.delete("/resolutions/{token}")
+    def undo_resolution(profile: Scoped, token: str):
+        return consolidation.undo(app.state.memory, profile, token)
+
     @api.post("/journey")
     def learning_journey(profile: Scoped, body: Digest):
         return journey(app.state.memory, profile, **body.model_dump())
@@ -565,4 +640,8 @@ app = create_app(
     os.getenv("CORTEX_HOST"),
     os.getenv("CORTEX_REDIS_URL"),
     background=settings,
+    rpm=int(os.getenv("CORTEX_RPM", "240")),
+    metrics_enabled=os.getenv("CORTEX_METRICS") == "1",
+    backup_dir=os.getenv("CORTEX_BACKUP_DIR"),
+    backup_interval=int(os.getenv("CORTEX_BACKUP_INTERVAL", "86400")),
 )

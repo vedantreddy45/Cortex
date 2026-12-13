@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from cortex import consolidation
 from cortex.automatic import SECRET
 from cortex.automatic import observe as apply_turn
 from cortex.engine import Memory, StaleVersion
@@ -84,6 +85,23 @@ class Notebook:
 
     def context(self, query, *, budget=128, mode="hybrid"):
         return self.memory.context(self.profile, query, budget=budget, mode=mode)
+
+    def consolidate(self, offset=0, limit=12):
+        return consolidation.review(self.memory, self.profile, offset, limit)
+
+    def resolve(self, keep, hide):
+        for ref in (keep, hide):
+            check_target(ref["id"], ref["version"])
+        return consolidation.resolve(self.memory, self.profile, keep, hide)
+
+    def resolutions(self):
+        return consolidation.decisions(self.memory, self.profile)
+
+    def undo_resolution(self, token):
+        return consolidation.undo(self.memory, self.profile, token)
+
+    def synthesis(self):
+        return consolidation.synthesis(self.memory, self.profile)
 
     def journey(self, *, budget=128, as_of=None):
         return journey(self.memory, self.profile, budget, snapshot(as_of))

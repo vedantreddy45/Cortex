@@ -24,5 +24,23 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+  pg-backup:
+    image: pgvector/pgvector:pg17
+    entrypoint: ["/bin/sh","/backup.sh"]
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGDATABASE: cortex
+      PGUSER: cortex_app
+      PGPASSWORD: ${CORTEX_PG_APP:?Set an application password}
+      CORTEX_BACKUP_INTERVAL: ${CORTEX_BACKUP_INTERVAL:-86400}
+    volumes:
+      - pg_snapshots:/snapshots
+      - ./deploy/pg-backup.sh:/backup.sh:ro
+    networks: [private]
+    depends_on:
+      api:
+        condition: service_healthy
 volumes:
+  pg_snapshots: {}
   pgdata: {}

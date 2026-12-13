@@ -16,7 +16,7 @@ def journey(memory, profile, budget=128, as_of=None):
     # One snapshot avoids mixing an update with its predecessor during a write.
     # Never use today's active flag to answer a historical question.
     history = {}
-    for row in memory.timeline(profile):
+    for row in memory.timeline(profile, curated=as_of is None):
         if as_of is None or datetime.fromisoformat(row["created"]) <= as_of:
             history.setdefault(row["id"], {})[row["version"]] = row
 

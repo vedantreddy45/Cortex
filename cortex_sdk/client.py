@@ -224,6 +224,30 @@ class MemoryClient:
             "POST", "context", json={"query": query, "budget": budget, "mode": mode}
         )
 
+    def synthesis(self):
+        return self._request("GET", "synthesis")
+
+    def consolidate(self, offset=0, limit=12):
+        return self._request(
+            "POST", f"consolidate?offset={int(offset)}&limit={int(limit)}"
+        )
+
+    def resolve(self, keep, hide):
+        def ref(row):
+            return {key: row[key] for key in ("id", "version")}
+
+        return self._request(
+            "POST", "resolutions", json={"keep": ref(keep), "hide": ref(hide)}
+        )
+
+    def resolutions(self):
+        return self._request("GET", "resolutions")
+
+    def undo_resolution(self, token):
+        if not re.fullmatch("[a-f0-9]{32}", token):
+            raise ValueError("Invalid resolution token.")
+        return self._request("DELETE", "resolutions/" + token)
+
     def journey(self, *, budget=128, as_of=None):
         """Read study history with original version citations."""
         return self._request("POST", "journey", json={"budget": budget, "as_of": as_of})

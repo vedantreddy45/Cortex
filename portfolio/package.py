@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Cortex-0.10.0.dev1"
+NAME = "Cortex-0.11.0.dev1"
 # Never recursively archive the project. It can contain real notebooks and keys.
 FILES = [
     ".gitignore",
@@ -15,6 +15,20 @@ FILES = [
     "README.md",
     "GUIDE.md",
     "compose.yaml",
+    "compose.monitor.yaml",
+    "deploy/monitor/prometheus.yml",
+    "deploy/monitor/provider.yml",
+    "deploy/monitor/datasource.yml",
+    "deploy/monitor/cortex.json",
+    "deploy/pg-backup.sh",
+    "cortex/consolidation.py",
+    "cortex/operations.py",
+    "cortex/migrations.py",
+    "benchmarks/hallucinations.py",
+    "benchmarks/load.py",
+    "tests/test_operations.py",
+    "tests/test_consolidation.py",
+    "tests/test_benchmarks.py",
     "compose.postgres.yaml",
     "deploy/init-postgres.sh",
     "cortex/storage.py",

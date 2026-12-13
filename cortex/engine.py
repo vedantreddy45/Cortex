@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import numpy as np
 
-from . import storage
+from . import migrations, storage
 from .encoder import Encoder
 from .ingest import topic
 
@@ -107,6 +107,7 @@ class Memory:
                     .replace("memories(profile, text)", "memories(profile, md5(text))")
                 )
             db.executescript(schema)
+            migrations.migrate(db)
 
     def connect(self):
         return storage.connect(self.path)
@@ -161,6 +162,13 @@ class Memory:
             (profile, text),
         ).fetchone()
         if duplicate:
+            if db.execute(
+                "SELECT 1 FROM resolutions WHERE profile=? AND hidden=?",
+                (profile, duplicate["id"]),
+            ).fetchone():
+                raise ValueError(
+                    "This source is hidden. Undo the saved choice before reusing it."
+                )
             if replace_id is not None and duplicate["id"] != replace_id:
                 raise ValueError("Another memory already has this text.")
             return public(duplicate) | {"duplicate": True}
@@ -172,6 +180,7 @@ class Memory:
             ).fetchone()
             if old is None:
                 raise KeyError(replace_id)
+            migrations.invalidate(db, profile, replace_id)
             version = old["version"] + 1
         statement = "INSERT INTO memories VALUES(?,?,?,?,?,?,?,1) RETURNING *"
         if self.pg:
@@ -210,7 +219,9 @@ class Memory:
                     (profile, as_of.astimezone(UTC).isoformat(timespec="microseconds")),
                 ).fetchall()
             return db.execute(
-                "SELECT * FROM memories WHERE profile=? AND active=1 ORDER BY created DESC",
+                "SELECT * FROM memories WHERE profile=? AND active=1 AND "
+                + migrations.VISIBLE
+                + " ORDER BY created DESC,id",
                 (profile,),
             ).fetchall()
 
@@ -277,6 +288,7 @@ class Memory:
 
     @staticmethod
     def _remove(db, profile, key):
+        migrations.invalidate(db, profile, key)
         db.execute("DELETE FROM priorities WHERE profile=? AND id=?", (profile, key))
         count = db.execute(
             "DELETE FROM memories WHERE profile=? AND id=?", (profile, key)
@@ -313,8 +325,12 @@ class Memory:
             # PostgreSQL computes cosine distance in the database. Hybrid
             # still needs all keyword candidates, so only pure semantic search
             # limits rows before combining scores.
-            sql = """SELECT id,version,text,source,created,1-(vector <=> ?::vector) AS similarity
-                   FROM memories WHERE profile=? AND active=1 ORDER BY similarity DESC,created DESC"""
+            sql = (
+                """SELECT id,version,text,source,created,1-(vector <=> ?::vector) AS similarity
+                   FROM memories WHERE profile=? AND active=1 AND """
+                + migrations.VISIBLE
+                + " ORDER BY similarity DESC,created DESC"
+            )
             args = (storage.vector_literal(query_vector), profile)
             if mode == "semantic":
                 sql += " LIMIT ?"
@@ -373,10 +389,16 @@ class Memory:
         hits = self.search(profile, query, limit=3, minimum=0.30, as_of=as_of)
         return {"answer": hits[0]["text"] if hits else None, "evidence": hits}
 
-    def timeline(self, profile):
+    def timeline(self, profile, *, curated=False):
         with self.connect() as db:
             rows = db.execute(
-                "SELECT * FROM memories WHERE profile=? ORDER BY created DESC",
+                "SELECT * FROM memories WHERE profile=? "
+                + (
+                    "AND NOT EXISTS(SELECT 1 FROM resolutions WHERE resolutions.profile=memories.profile AND resolutions.hidden=memories.id) "
+                    if curated
+                    else ""
+                )
+                + "ORDER BY created DESC",
                 (profile,),
             )
             return [public(row) | {"active": bool(row["active"])} for row in rows]

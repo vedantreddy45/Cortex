@@ -39,7 +39,7 @@ def check(page):
     assert "RNNs" in page.inner_text("#result")
     if os.getenv("CORTEX_SCREENSHOT"):
         page.screenshot(path=os.environ["CORTEX_SCREENSHOT"], full_page=True)
-    page.click("#studio summary")
+    page.click("#studio > summary")
     page.click("#settings summary")
     page.select_option("#rankModel", "fusion")
     page.click("#configure")
@@ -164,6 +164,20 @@ def shared_check(page):
     page.locator("#links summary").first.click()
     if os.getenv("CORTEX_GRAPH_IMAGE"):
         page.screenshot(path=os.environ["CORTEX_GRAPH_IMAGE"], full_page=True)
+    for i, city in enumerate(("Oslo", "Rome"), 2):
+        page.fill("#note", f"I live in {city}.")
+        page.click("#save")
+        page.get_by_text(f"{i} saved").wait_for()
+    page.click("#studio > summary")
+    page.click("#synthesis")
+    page.locator("#findings summary").get_by_text(
+        "Needs review", exact=False
+    ).first.wait_for()
+    page.click("#consolidate")
+    page.locator("#findings button").get_by_text("Keep this quote").first.click()
+    page.get_by_text("2 saved", exact=True).wait_for()
+    page.locator("#findings button").get_by_text("Undo choice").click()
+    page.get_by_text("3 saved", exact=True).wait_for()
     page.click("#logout")
     sign_in("bobby")
     page.click("#network summary")

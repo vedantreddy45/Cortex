@@ -297,3 +297,52 @@ def test_inspector_is_always_read_only(server, agent):
         == 422
     )
     assert client.post("/v1/lab/observe", json=body).status_code == 403
+
+
+def test_consolidation_roundtrip(server, agent):
+    web, _ = server
+    old = agent.remember("I live in Rome.")
+    new = agent.remember("I live in Paris.")
+    agent.remember("I study SQL.")
+    agent.remember("I am learning SQL.")
+    report = agent.synthesis()
+    assert (
+        report["text"].count("SQL") == 1
+        and "Rome" not in report["text"]
+        and "Paris" not in report["text"]
+    )
+    assert len(report["unresolved"]) == 1
+    pairs = agent.consolidate()["pairs"]
+    assert {p["kind"] for p in pairs} == {"conflict", "duplicate"}
+    assert len(agent.consolidate(limit=1)["pairs"]) == 1
+    reader = TestClient(
+        web.app, headers={"Authorization": "Bearer " + issue(web, "read")["api_key"]}
+    )
+    assert reader.post("/v1/lab/consolidate").is_success
+    assert (
+        reader.post("/v1/lab/resolutions", json={"keep": new, "hide": old}).status_code
+        == 403
+    )
+    choice = agent.resolve(new, old)
+    for city in ("Rome", "Oslo"):
+        assert (
+            agent.observe(f"I moved to {city}.")["decisions"][0]["action"] == "review"
+        )
+    with pytest.raises(CortexError):
+        agent.remember(old["text"])
+    assert agent.resolutions()[0]["hidden"] == old["text"]
+    for mode in ("keyword", "hybrid", "semantic", "fusion", "advanced"):
+        assert old["id"] not in [
+            r["id"] for r in agent.recall("Rome", minimum=0, mode=mode)
+        ]
+    assert agent.history(old["id"])[0]["text"] == old["text"]
+    assert agent.undo_resolution(choice["token"])["restored"]
+    assert not agent.resolutions()
+    with pytest.raises(CortexError):
+        agent.resolve(old, old)
+    agent.resolve(new, old)
+    agent.update(new["id"], "I live in Oslo.", expected_version=1)
+    assert not agent.resolutions()
+    with pytest.raises(CortexError) as stale:
+        agent.resolve(new, old)
+    assert stale.value.status == 409

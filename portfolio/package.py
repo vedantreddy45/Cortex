@@ -36,6 +36,7 @@ FILES = [
     "cortex/api.py",
     "cortex/temporary.py",
     "docs/REDIS.md",
+    "docs/WORKFLOW.md",
     "tests/test_redis.py",
     "cortex/intelligence.py",
     "cortex_sdk/__init__.py",

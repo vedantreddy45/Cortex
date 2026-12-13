@@ -5,7 +5,7 @@
 
 Save a fact. Ask in different words. See the sentence behind the answer.
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Screenshots](#screenshots) · [16 lessons](docs/LEARN.md) · [Lab manual](GUIDE.md)
+[Quick start](#quick-start) · [Complete workflow](docs/WORKFLOW.md) · [Architecture](#architecture) · [Screenshots](#screenshots) · [16 lessons](docs/LEARN.md) · [Lab manual](GUIDE.md)
 
 <sub>v0.7.0 &nbsp; · &nbsp; Python 3.14 &nbsp; · &nbsp; FastAPI &nbsp; · &nbsp; SQLite &nbsp; · &nbsp; Redis (optional) &nbsp; · &nbsp; ONNX Runtime</sub>
 

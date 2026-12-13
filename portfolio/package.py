@@ -51,6 +51,7 @@ FILES = [
     "docs/ADVANCED.md",
     "docs/PORTFOLIO.md",
     "docs/demo.png",
+    "docs/everyday.png",
     "docs/ranking.png",
     "docs/LEARN.md",
     "docs/graph.png",

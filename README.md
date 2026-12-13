@@ -13,18 +13,18 @@ Save a fact. Ask in different words. See the sentence behind the answer.
 
 ---
 
-Imagine a study assistant that remembers your last lesson. Yesterday you were learning recurrent neural networks (RNNs). Today you finish RNNs and start transformers. **What should the assistant recall tomorrow?**
+Imagine you tell an assistant you live in Pune. A month later, you move to Mumbai. **When you ask where you live, which city should it remember?**
 
 | What you say | What Cortex does |
 |---|---|
-| “I am learning RNNs.” | Saves a note as version 1 |
-| “I am learning RNNs.” | Skips the duplicate |
-| “I've completed RNNs and started learning transformers.” | Updates the same note to version 2 |
-| “What am I learning?” | Retrieves the current study note. Version 1 stays in the timeline. |
+| “I live in Pune.” | Saves Pune as your home city. |
+| “I live in Pune.” | Recognizes the repeat and skips it. |
+| “I've moved to Mumbai.” | Updates the same note and keeps the previous version in the timeline. |
+| “Where do I live?” | Finds the latest note, “I live in Mumbai.” |
 
-Try this with the [example agent](GUIDE.md#connect-an-agent). The web app also lets you review changes by hand.
+Try this with the [example agent](GUIDE.md#connect-an-agent). You can also review changes by hand in the web app.
 
-![Cortex finds the RNN note for “What am I learning?” even though the words differ](docs/demo.png)
+![Cortex finds “My favorite sport is badminton” when asked “Which game do I enjoy?”](docs/everyday.png)
 
 ## Quick start
 
@@ -36,9 +36,13 @@ cd Cortex
 ./run.sh
 ```
 
-Open [the memory lab](http://127.0.0.1:8000), select **Practice**, and click **Load 4 examples** in an empty notebook. Enter **What am I learning?** and click **Search**. Now switch from **Hybrid** to **Keywords only** and search again.
+Open [the memory lab](http://127.0.0.1:8000) and choose an empty **Practice** notebook.
 
-**Why does the result change?** Keyword search looks for shared words. MiniLM turns text into a list of 384 numbers called an *embedding*. Sentences with related meanings can have similar embeddings even when their words differ. Hybrid search combines both signals.
+1. Type **My favorite sport is badminton.** and click **Save memory**.
+2. Ask **Which game do I enjoy?** and click **Search**. Cortex finds the badminton note.
+3. Switch from **Hybrid** to **Keywords only**. The same search now finds no match.
+
+**Why does the result change?** The question and the note share no words, but “game” and “sport” have related meanings. A model called MiniLM turns each sentence into a list of numbers called an *embedding*. Cortex compares those lists to find similar meanings. Hybrid search combines that comparison with keyword matching.
 
 For a repeatable demo without saving anything to your notebook, open a second terminal in the project folder and run `.venv/bin/python -m examples.release_demo`. Stop the server with Ctrl+C.
 
@@ -72,11 +76,11 @@ The [local Codex adapter](integrations/codex/README.md) takes a shorter route to
 
 ## Screenshots
 
-These examples use fictional data from [automated browser tests](tests/browser_check.py). Select either screenshot for the full-size view.
+These examples use fictional data from [automated browser tests](tests/browser_check.py). Open either example to see the full screenshot.
 
 | Group related notes and inspect a score | Follow a path through the knowledge graph |
 |:---:|:---:|
-| [![Digest and ranking explanation](docs/ranking.png)](docs/ranking.png) | [![Evidence linking a student to Cortex and Python](docs/graph.png)](docs/graph.png) |
+| [View the memory digest](docs/ranking.png) | [View the graph](docs/graph.png) |
 | Five notes form four groups. The original quotes remain available. | One sentence supports two links — **You → Cortex → Python**. |
 
 ## Which search method worked best?
@@ -97,7 +101,7 @@ Hybrid stayed fast and avoided false matches on this small, hand-written set. Tr
 
 | Start here | Experiment |
 |---|---|
-| [Lessons 1–7](docs/LEARN.md) | Compare an RNN's hidden state with a saved embedding. |
+| [Lessons 1–7](docs/LEARN.md) | See how Cortex finds a note when you use different words. |
 | [Lessons 8–15](docs/ADVANCED.md) | Change a ranking signal and trace the effect on a search result. |
 | [Lab manual](GUIDE.md) | Edit a fact, then ask the same question in an earlier snapshot. |
 | [Tests](tests/README.md) | Check what happens when two clients edit the same version. |

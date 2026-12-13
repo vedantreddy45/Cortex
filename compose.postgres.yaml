@@ -1,0 +1,28 @@
+# Optional second stack. Use a distinct Compose project and separate volumes.
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cortex
+      POSTGRES_PASSWORD: ${CORTEX_PG_ADMIN:?Set a random bootstrap password}
+      CORTEX_PG_APP: ${CORTEX_PG_APP:?Set a different random hex password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/init-postgres.sh:/docker-entrypoint-initdb.d/10-cortex.sh:ro
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d cortex"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  api:
+    environment:
+      CORTEX_DATABASE_URL: postgresql://cortex_app:${CORTEX_PG_APP:?Set an application password}@postgres:5432/cortex
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+volumes:
+  pgdata: {}

@@ -7,10 +7,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: ci_${{ github.run_id }}_${{ github.run_attempt }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-retries 30
       redis:
         image: redis:7.4-alpine
         ports: ["6379:6379"]
     env:
+      CORTEX_TEST_POSTGRES_URL: postgresql://postgres:ci_${{ github.run_id }}_${{ github.run_attempt }}@127.0.0.1:5432/postgres
       CORTEX_TEST_REDIS_URL: redis://127.0.0.1:6379/0
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +40,7 @@ jobs:
 
       - run: docker compose config -q
       - run: python -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-      - run: docker build --network=none -t cortex-memory:0.7 .
+      - run: docker build --network=none -t cortex-memory:0.8 .
       - run: docker compose up -d --no-build --wait --wait-timeout 100
       - run: python deploy/smoke.py --restart
       - if: always()

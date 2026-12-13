@@ -15,7 +15,8 @@ TOPICS = {
     "preference": r"^(?:i (?:like|love|prefer|enjoy|use|play)|my favou?rite .+? is)\s+",
 }
 PRIVATE = re.compile(
-    r"\b(?:password|passcode|secret|api[ _-]?key|access token|pin)\b", re.IGNORECASE
+    r"\bctx_[a-zA-Z0-9_-]{43}|\b(?:password|passcode|secret|api[ _-]?key|access token|pin)\b",
+    re.IGNORECASE,
 )
 
 

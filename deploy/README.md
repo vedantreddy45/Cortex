@@ -34,7 +34,7 @@ Use a Linux host with Docker Compose and Python 3.14. First run the model setup 
 ```bash
 python3 setup_model.py
 python3 -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-docker build --network=none -t cortex-memory:0.7 .
+docker build --network=none -t cortex-memory:0.8 .
 docker compose -p cortexlab03 config -q
 docker compose -p cortexlab03 up -d --wait --no-build
 COMPOSE_PROJECT_NAME=cortexlab03 python3 deploy/smoke.py
@@ -98,3 +98,13 @@ Check container health, available disk space and failed logins. The login limite
 Compose starts Redis on the internal network with no published port. The API uses the service name `redis`. Snapshots and append-only persistence are disabled. Restarting Redis clears temporary threads and cached vectors. SQLite backups omit these values. A restored copy needs its own Redis instance to avoid sharing a namespace with the original.
 
 At the 64 MiB Redis limit the service rejects new writes rather than evicting live plans. Durable search continues on cache failure. Refresh a temporary thread before retrying a failed append. Check connectivity using `docker compose -p cortexlab03 exec redis redis-cli ping`. The health flag `redis_configured` indicates configuration only. The HTTPS smoke test exercises actual reads, writes and cross-account isolation.
+
+## PostgreSQL and pgvector
+
+[Lesson 17](../docs/CLOUD.md) shows the optional Compose overlay. Keep PostgreSQL and Redis on private networks. The default Compose file continues to use SQLite. The overlay creates a fresh database and an application role. The database container receives the bootstrap credentials and the API receives only its application connection string. Keep environment files and resolved Compose output private.
+
+For a managed PostgreSQL instance, provision the vector extension and an application role with an owned schema first. Set the server's `CORTEX_DATABASE_URL` to a PostgreSQL URI via the deployment secret store. Use TLS with server identity verification for remote database connections. Set `CORTEX_MODE=production`, configure `CORTEX_HOST` and HTTPS, and give the API network access to that database. The default Compose API network is internal. Keep this variable out of the single-user client process. The account CLI must run with the same database settings as its server.
+
+Use `python -m cortex.accounts create student1` inside the configured API container. Verify `/v1/health` reports PostgreSQL before creating accounts. Existing accounts and historical versions are never copied from SQLite automatically. A fresh volume is a separate installation. Keep a SQLite backup before syncing.
+
+Use PostgreSQL-native backups such as pg_dump and test a restore with the matching extension, schema and role. The SQLite backup helper applies only to SQLite. A restored database can contain older key verifiers, deletion markers and account revisions. Invalidate old keys and review notebook pairings before reconnecting devices. Keep one API process for in-memory browser sessions. The current release uses one database connection per operation and exact search. Measure workload and database limits before scaling.

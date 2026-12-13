@@ -97,3 +97,9 @@ CORTEX_TEST_REDIS_URL=redis://127.0.0.1:6380/0 .venv/bin/python -m pytest -q
 ```
 
 Without that variable, real Redis cases skip and fallback tests still run. CI supplies a fresh Redis service. Tests cover expiration without renewal, concurrent appends, malformed cache entries, fresh results after edits and deletes, thread and database boundaries, and SDK and MCP calls. The Compose smoke test checks account isolation. Never point tests at a production service.
+
+## PostgreSQL and sync
+
+[Cloud tests](test_cloud.py) run on temporary SQLite files. Set `CORTEX_TEST_POSTGRES_URL` to a disposable PostgreSQL 17 database with pgvector to repeat the matrix. Tests create accounts and records. Never supply a real service. CI provides pgvector and Redis. Run `.venv/bin/python -m pytest -q tests/test_cloud.py` to exercise both sides.
+
+Predict what happens when a reply is lost after a successful push, two devices edit the same ID, or a token is used against a different profile. The tests check stored state after each operation. The browser check also exercises key creation, hiding the secret and revocation.

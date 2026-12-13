@@ -32,3 +32,8 @@ dist/
 backups/
 
 work/
+
+# Local PostgreSQL configuration and database archives
+*.env
+*.dump
+*.pgpass

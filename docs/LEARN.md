@@ -35,6 +35,7 @@ Try the following in a Python shell opened with `.venv/bin/python`.
 
 ```python
 from cortex.encoder import Encoder
+
 encoder = Encoder()
 a = encoder.encode("I study neural networks.")
 b = encoder.encode("I am learning about neural nets.")
@@ -105,3 +106,7 @@ Go to [lessons 8–15](ADVANCED.md) for FLAN-T5 scoring, semantic consolidation,
 ## Lesson 16
 
 [Build a temporary shopping or picnic list](REDIS.md) and see why the same question can have a different answer after a move.
+
+## Lesson 17
+
+[Try the local and cloud sync lab](CLOUD.md). Save a local note, issue a notebook-scoped key, pull an edit from PostgreSQL and predict which changes need review.

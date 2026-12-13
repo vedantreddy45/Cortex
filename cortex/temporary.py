@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import secrets
 
 import numpy as np
 from redis import Redis, RedisError
@@ -91,7 +92,10 @@ def attach(memory, url):
         db.execute(
             "CREATE TABLE IF NOT EXISTS redis_scope (id INTEGER PRIMARY KEY, salt TEXT NOT NULL)"
         )
-        db.execute("INSERT OR IGNORE INTO redis_scope VALUES(1, hex(randomblob(16)))")
+        db.execute(
+            "INSERT INTO redis_scope VALUES(1, ?) ON CONFLICT DO NOTHING",
+            (secrets.token_hex(16),),
+        )
         salt = db.execute("SELECT salt FROM redis_scope WHERE id=1").fetchone()[0]
     memory.temporary = Temporary(url, salt)
     return memory.temporary

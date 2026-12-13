@@ -36,6 +36,7 @@ class MemoryClient:
         *,
         profile="personal",
         key=None,
+        api_key=None,
         username=None,
         password=None,
         ca_file=None,
@@ -57,14 +58,25 @@ class MemoryClient:
             raise ValueError("Use HTTPS outside loopback.")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}", profile):
             raise ValueError("Invalid profile.")
+        if api_key is not None and (
+            key
+            or username
+            or password
+            or not re.fullmatch(r"ctx_[A-Za-z0-9_-]{43}", api_key)
+        ):
+            raise ValueError("Use a single valid developer key.")
         if bool(username) != bool(password) or (username and key):
             raise ValueError(
                 "Use either a local key or a complete username/password pair."
             )
+        self.profile = profile
+        self.origin = url.rstrip("/")
         self._prefix = f"/v1/{profile}/"
         self._account = bool(username)
         headers = {"X-Cortex-Client": "web"}
-        if username:
+        if api_key:
+            headers["Authorization"] = "Bearer " + api_key
+        elif username:
             headers["X-Cortex-Account"] = username
         else:
             headers["X-Cortex-Key"] = key or "local"
@@ -92,6 +104,7 @@ class MemoryClient:
             os.getenv("CORTEX_URL", "http://127.0.0.1:8000"),
             profile=os.getenv("CORTEX_PROFILE", "personal"),
             key=os.getenv("CORTEX_KEY"),
+            api_key=os.getenv("CORTEX_API_KEY"),
             username=os.getenv("CORTEX_USERNAME"),
             password=os.getenv("CORTEX_PASSWORD"),
             ca_file=os.getenv("CORTEX_CA_FILE"),
@@ -124,6 +137,37 @@ class MemoryClient:
             return response.json()
         except ValueError:
             raise CortexError("Expected a JSON response from Cortex.") from None
+
+    def create_key(self, label, permission="read", days=30):
+        """Requires an account session. The server reveals the key once."""
+        return self._request(
+            "POST",
+            "/auth/keys",
+            json={
+                "profile": self.profile,
+                "label": label,
+                "permission": permission,
+                "days": days,
+            },
+        )
+
+    def list_keys(self):
+        return self._request("GET", "/auth/keys")
+
+    def revoke_key(self, key_id):
+        if not re.fullmatch("[a-f0-9]{32}", key_id):
+            raise ValueError("Invalid key identifier.")
+        return self._request("DELETE", "/auth/keys/" + key_id)
+
+    def snapshot(self):
+        return self._request("GET", "sync")
+
+    def send_change(self, mid, expected_version, text):
+        return self._request(
+            "POST",
+            "sync",
+            json={"id": mid, "expected_version": expected_version, "text": text},
+        )
 
     def jot(self, thread, text):
         """Append to a temporary thread without writing to the notebook."""

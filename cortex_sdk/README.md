@@ -1,6 +1,6 @@
 # Cortex Python SDK and MCP bridge
 
-Both clients call a running Cortex v0.7 API. Neither opens a SQLite file or loads MiniLM. This keeps authentication, notebook selection, automatic decisions and historical versions consistent with the web app.
+Both clients call a running Cortex v0.8 API. Neither opens a SQLite file or loads MiniLM. This keeps authentication, notebook selection, automatic decisions and historical versions consistent with the web app.
 
 ## Installation
 
@@ -131,3 +131,19 @@ Use mode="fusion" for rank fusion without the extra model. A digest may reveal u
 The HTTP-backed MCP server adds three tools matching the Python methods `jot(thread, text)`, `recent(thread)` and `clear_recent(thread)`. The MCP clear tool also requires `confirm=true`. Thread names accept 1–48 letters (ASCII), digits, underscores or hyphens. Each note accepts 1–800 characters. A response contains `notes` in insertion order and `remaining_ms`. The empty response has an empty list and zero remaining time.
 
 Read [the example and expiry rules](../docs/REDIS.md). The tools need a Redis-enabled API. An unavailable store returns status 503. The independent, offline Codex adapter keeps its existing 11 tools.
+
+## Developer access in v0.8
+
+In accounts or production mode, sign in to create, list or revoke keys. The SDK methods are `create_key(label, permission="read", days=30)`, `list_keys()` and `revoke_key(key_id)`. Only creation returns the secret. Give the agent its own scoped key. Key administration stays outside MCP.
+
+```python
+import os
+from cortex_sdk import MemoryClient
+
+with MemoryClient(
+    os.environ["CORTEX_URL"], profile="study", api_key=os.environ["CORTEX_API_KEY"]
+) as agent:
+    print(agent.recall("What is the plan?"))
+```
+
+The SDK sends a bearer header. For the HTTP-backed MCP server, set `CORTEX_URL`, `CORTEX_API_KEY`, `CORTEX_PROFILE` and optionally `CORTEX_CA_FILE` in its private environment. Do not mix account credentials, a local shared key or a developer key. The direct Codex notebook stays separate. Run [sync](../docs/CLOUD.md) from the full project checkout. The lightweight SDK exposes snapshot and conditional change calls without installing a local encoder.

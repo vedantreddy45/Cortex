@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.8.0 · Server storage and offline sync
+
+- Added a PostgreSQL backend with 384-dimensional pgvector storage and exact cosine search. SQLite remains the default.
+- Added notebook-scoped developer keys with read or write access, expiry, a one-time secret display and revocation. Password resets and disabling an account invalidate its keys.
+- Added preview-first two-way sync for one selected local SQLite profile. It detects conflicts, supports retries and requires a separate flag to propagate deletions. Previous versions stay on their original device.
+- Added [lesson 17](docs/CLOUD.md), a PostgreSQL Compose overlay, browser coverage and the same integration tests against both databases. The existing API stack can stay on SQLite without a server migration.
+
 ## 0.7.0 · Short-term memory
 
 - Added an optional five-minute Redis query embedding cache. Search still reads SQLite for each request.

@@ -1,13 +1,13 @@
 <div align="center">
 
 # Cortex
-**A local memory engine for AI agents**
+**A memory engine for AI agents · local or self-hosted**
 
 Save a fact. Ask in different words. See the sentence behind the answer.
 
-[Quick start](#quick-start) · [Complete workflow](docs/WORKFLOW.md) · [Architecture](#architecture) · [Screenshots](#screenshots) · [16 lessons](docs/LEARN.md) · [Lab manual](GUIDE.md)
+[Quick start](#quick-start) · [Complete workflow](docs/WORKFLOW.md) · [Architecture](#architecture) · [Screenshots](#screenshots) · [17 lessons](docs/LEARN.md) · [Sync lab](docs/CLOUD.md) · [Lab manual](GUIDE.md)
 
-<sub>v0.7.0 &nbsp; · &nbsp; Python 3.14 &nbsp; · &nbsp; FastAPI &nbsp; · &nbsp; SQLite &nbsp; · &nbsp; Redis (optional) &nbsp; · &nbsp; ONNX Runtime</sub>
+<sub>v0.8.0 &nbsp; · &nbsp; Python 3.14 &nbsp; · &nbsp; FastAPI &nbsp; · &nbsp; SQLite or PostgreSQL + pgvector &nbsp; · &nbsp; Redis (optional) &nbsp; · &nbsp; ONNX Runtime</sub>
 
 </div>
 
@@ -46,6 +46,18 @@ Open [the memory lab](http://127.0.0.1:8000) and choose an empty **Practice** no
 
 For a repeatable demo without saving anything to your notebook, open a second terminal in the project folder and run `.venv/bin/python -m examples.release_demo`. Stop the server with Ctrl+C.
 
+## New in v0.8 · Take one notebook offline
+
+Imagine editing a note on your laptop during a train journey. Once you reconnect, preview what changed and sync that notebook with your own Cortex server. If both copies changed, Cortex keeps both for review.
+
+| Choose | What you get |
+|---|---|
+| Local | SQLite and the existing quick start. No account or sync required |
+| Server | Accounts, PostgreSQL with pgvector and expiring developer keys scoped to one notebook |
+| Both | A manual two-way sync command. Preview first and opt in separately to propagate deletions |
+
+[Start lesson 17](docs/CLOUD.md) to run both sides on your own machine. The dashboard's **Developer API keys** panel appears after sign-in. Hosting a remote API is a separate deployment step.
+
 ## Short-term memory with Redis
 
 Planning a picnic? Save a long-term preference in the notebook and put “Meet at gate 3” in **Short-term memory**. Each thread holds the last 20 notes and expires 30 minutes after it starts. Redis also reuses the calculation for a repeated question for five minutes. Cortex still checks your latest saved facts every time.
@@ -62,7 +74,8 @@ flowchart TB
     API --> Read["Ask a question"]
     Write --> Review["Check duplicates and versions"]
     Review --> Embed["MiniLM creates a vector"]
-    Embed --> DB[("SQLite · notes, vectors and history")]
+    Embed --> DB[("SQLite or PostgreSQL with pgvector")]
+    Device[Local SQLite notebook] <-->|Explicit sync with scoped key| API
     DB --> Rank["Rank matching notes"]
     API -. temporary notes .-> Redis[("Redis · optional")]
     Read -. reuse query vector .-> Redis
@@ -112,6 +125,7 @@ Hybrid stayed fast and avoided false matches on this small, hand-written set. Tr
 | [Lessons 1–7](docs/LEARN.md) | See how Cortex finds a note when you use different words. |
 | [Lessons 8–15](docs/ADVANCED.md) | Change a ranking signal and trace the effect on a search result. |
 | [Lesson 16](docs/REDIS.md) | Give a plan an expiry time and test what happens when Redis stops. |
+| [Lesson 17](docs/CLOUD.md) | Create a developer key and reconcile two copies of a notebook. |
 | [Lab manual](GUIDE.md) | Edit a fact, then ask the same question in an earlier snapshot. |
 | [Tests](tests/README.md) | Check what happens when two clients edit the same version. |
 | [Portfolio walkthrough](docs/PORTFOLIO.md) | Present a three-minute demo and explain one failure. |

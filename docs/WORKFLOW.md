@@ -1,5 +1,7 @@
 # Cortex v0.7 · How an AI assistant remembers
 
+**Using v0.8?** The local workflow below still applies. [Lesson 17](CLOUD.md) adds the PostgreSQL server, developer keys and explicit synchronization.
+
 **A complete walkthrough for students** · You can follow the story without installing anything. The exercises use fictional notes.
 
 > **Monday** — “I live in Pune. I enjoy badminton.”  

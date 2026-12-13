@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from . import replication
 from .accounts import NAME, TTL, Accounts, Throttled
 from .automatic import observe
 from .classifier import Classifier
@@ -26,12 +27,35 @@ from .engine import Memory, StaleVersion
 from .graph import graph
 from .ingest import ProviderError, classify_unknown, extract
 from .intelligence import language_preview
+from .keys import READ_POSTS, Keys
+from .storage import configured
 from .temporary import Unavailable, attach
 
 Text = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=800, pattern=r"^[^\x00]+$"
+    ),
 ]
 Profile = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,48}$")]
+
+
+class KeyRequest(BaseModel):
+    label: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[^\x00]+$"
+        ),
+    ]
+    profile: Profile
+    permission: Literal["read", "write"] = "read"
+    days: int = Field(default=30, ge=1, le=365, strict=True)
+
+
+class SyncChange(BaseModel):
+    id: str = Field(pattern="^[a-f0-9]{32}$")
+    expected_version: int = Field(strict=True, ge=0, le=2147483647)
+    text: Text | None  # Required. Explicit null propagates a confirmed deletion.
 
 
 class Credentials(BaseModel):
@@ -122,6 +146,12 @@ def create_app(
     host=None,
     redis_url=None,
 ):
+    if (
+        isinstance(database, str)
+        and database.startswith(("postgres://", "postgresql://"))
+        and mode == "local"
+    ):
+        raise ValueError("Use accounts or production mode for PostgreSQL.")
     if mode not in {"local", "accounts", "production"}:
         raise ValueError("Unknown CORTEX_MODE.")
     shared = mode != "local"
@@ -136,6 +166,7 @@ def create_app(
         app.state.classifier = Classifier(app.state.memory.encoder)
         if shared:
             app.state.accounts = Accounts(database)
+            app.state.keys = Keys(database)
         temporary = attach(app.state.memory, redis_url) if redis_url else None
         try:
             yield
@@ -145,7 +176,7 @@ def create_app(
 
     app = FastAPI(
         title="Cortex",
-        version="0.7.0",
+        version="0.8.0",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -199,7 +230,54 @@ def create_app(
         identity = app.state.accounts.identity(request.cookies.get(cookie))
         return {"name": identity[1] if identity else None}
 
+    def key_owner(request: Request):
+        guard(request)
+        identity = app.state.accounts.identity(
+            request.cookies.get(cookie), include_revision=True
+        )
+        if (
+            not identity
+            or "authorization" in request.headers
+            or request.headers.get("x-cortex-account", identity[1]) != identity[1]
+        ):
+            raise HTTPException(401, "A signed-in session is required.")
+        return identity[0], identity[2]
+
+    @app.post("/auth/keys")
+    def issue(body: KeyRequest, owner: Annotated[tuple[str, int], Depends(key_owner)]):
+        return app.state.keys.issue(*owner, **body.model_dump())
+
+    @app.get("/auth/keys")
+    def developer_keys(owner: Annotated[tuple[str, int], Depends(key_owner)]):
+        return app.state.keys.listing(owner[0])
+
+    @app.delete("/auth/keys/{key_id}")
+    def revoke(key_id: str, owner: Annotated[tuple[str, int], Depends(key_owner)]):
+        return {"revoked": app.state.keys.revoke(owner[0], key_id)}
+
     def namespace(profile: Profile, request: Request):
+        if "authorization" in request.headers:
+            # Never fall back to a cookie or a local key after a failed bearer check.
+            scheme, _, token = request.headers["authorization"].partition(" ")
+            if (
+                not shared
+                or scheme.lower() != "bearer"
+                or not token
+                or request.cookies.get(cookie)
+            ):
+                raise HTTPException(401, "Use one developer key.")
+            grant = app.state.keys.resolve(token)
+            if not grant:
+                raise HTTPException(401, "Invalid or expired developer key.")
+            write = (
+                request.method != "GET"
+                and request.scope["route"].name not in READ_POSTS
+            )
+            if profile != grant["profile"] or (
+                write and grant["permission"] != "write"
+            ):
+                raise HTTPException(403, "Key does not allow this operation.")
+            return grant["uid"] + ":" + profile
         if shared:
             guard(request)
             identity = app.state.accounts.identity(request.cookies.get(cookie))
@@ -256,6 +334,7 @@ def create_app(
             db.execute("SELECT 1 FROM memories LIMIT 1")
         return {
             "ready": True,
+            "storage": "postgresql" if app.state.memory.pg else "sqlite",
             "redis_configured": bool(redis_url),
             "version": app.version,
             "accounts": shared,
@@ -287,11 +366,27 @@ def create_app(
 
     @api.post("/short-term/{thread}")
     def jot(profile: Scoped, thread: Profile, note: Note):
-        return temporary().thread(profile, thread, "add", note.text)
+        from .engine import clean
+
+        return temporary().thread(profile, thread, "add", clean(note.text))
 
     @api.delete("/short-term/{thread}")
     def clear_recent(profile: Scoped, thread: Profile):
         return temporary().thread(profile, thread, "clear")
+
+    @api.get("/sync")
+    def sync_list(profile: Scoped):
+        if not shared:
+            raise HTTPException(404, "Choose an accounts server.")
+        return replication.snapshot(app.state.memory, profile)
+
+    @api.post("/sync")
+    def sync_write(profile: Scoped, body: SyncChange):
+        if not shared:
+            raise HTTPException(404, "Choose an accounts server.")
+        return replication.change(
+            app.state.memory, profile, body.id, body.expected_version, body.text
+        )
 
     @api.get("/memories")
     def listing(profile: Scoped):
@@ -413,9 +508,7 @@ def create_app(
 
 mode = os.getenv("CORTEX_MODE", "local")
 app = create_app(
-    os.getenv(
-        "CORTEX_DB", "data/cortex.sqlite" if mode == "local" else "data/accounts.sqlite"
-    ),
+    configured("data/cortex.sqlite" if mode == "local" else "data/accounts.sqlite"),
     os.getenv("CORTEX_KEY"),
     os.getenv("CORTEX_OLLAMA_MODEL"),
     mode,

@@ -2,6 +2,7 @@
 
 import http.cookiejar
 import json
+import os
 import secrets
 import ssl
 import subprocess
@@ -29,7 +30,7 @@ def manage(name, action, secret):
         "api",
         "python",
         "-c",
-        "import os,sys; from cortex.accounts import Accounts; Accounts(os.environ['CORTEX_DB']).manage(sys.argv[1],sys.argv[2],sys.stdin.read())",
+        "import sys; from cortex.accounts import Accounts; from cortex.storage import configured; Accounts(configured('unused')).manage(sys.argv[1],sys.argv[2],sys.stdin.read())",
         name,
         action,
         stdin=secret,
@@ -46,7 +47,7 @@ class Session:
 
     def request(self, path, body=None, method=None):
         req = urllib.request.Request(
-            "https://localhost:18443" + path,
+            "https://localhost:" + os.getenv("CORTEX_HTTPS_PORT", "18443") + path,
             method=method,
             data=json.dumps(body).encode() if body is not None else None,
             headers={"Content-Type": "application/json", "X-Cortex-Client": "web"},

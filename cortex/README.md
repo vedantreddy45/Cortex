@@ -115,3 +115,9 @@ Start in [neural.py](neural.py) for the ONNX input arrays. Follow the review and
 ## Redis and the lifetime of data
 
 [Temporary](temporary.py) stores expiring threads and query embeddings. Follow [lesson 16](../docs/REDIS.md) to compare the Redis deadline with a durable SQLite version.
+
+## v0.8 · One engine, two databases
+
+[storage.py](storage.py) adapts parameter binding, row shapes and locks. SQLite uses a writer transaction. PostgreSQL uses an advisory transaction lock on the notebook so two requests cannot both act on the same old version. PostgreSQL stores 384-dimensional vectors and can compute cosine distance directly. The graph, digest and historical paths still share Python logic.
+
+[keys.py](keys.py) checks the account revision, expiry and hashed key. [replication.py](replication.py) applies one conditional change per transaction. [sync.py](sync.py) compares both current versions with the last agreed pair on the laptop. See [lesson 17](../docs/CLOUD.md) for conflict examples.

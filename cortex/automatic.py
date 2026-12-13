@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from .engine import StaleVersion, clean, public
 from .ingest import PRIVATE, topic
+from .storage import lock_profile
 
 # Similarity helps retrieval, but "I like tea" and "I dislike tea" may be
 # close in vector space. Only explicit facts can trigger a write.
@@ -165,7 +166,8 @@ def observe(memory, profile, messages, *, event_id=None, dry_run=False):
     ).digest()
     decisions = []
     with memory.connect() as db:
-        db.execute("BEGIN" if dry_run else "BEGIN IMMEDIATE")
+        if not dry_run:
+            lock_profile(db, profile)
         if event_id:
             receipt = db.execute(
                 "SELECT fingerprint FROM observations WHERE profile=? AND event=?",

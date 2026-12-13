@@ -2,16 +2,16 @@
 
 import argparse
 import hashlib
-import os
 import re
 import secrets
 import sqlite3
 from collections import deque
-from contextlib import closing
 from getpass import getpass
 from pathlib import Path
 from threading import Lock
 from time import monotonic
+
+from .storage import configured, connect, postgres
 
 TTL = 8 * 60 * 60
 NAME = r"[a-z0-9_-]{3,48}"
@@ -31,23 +31,22 @@ class Throttled(Exception):
 
 class Accounts:
     def __init__(self, path):
-        self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = path if postgres(path) else Path(path)
         self.sessions = {}
         self.attempts = deque()
         self.lock = Lock()
         self.hash_lock = Lock()
-        with closing(sqlite3.connect(self.path)) as db:
+        with connect(self.path) as db:
             db.execute("""CREATE TABLE IF NOT EXISTS accounts (
-              name TEXT PRIMARY KEY, uid TEXT UNIQUE NOT NULL, salt BLOB NOT NULL,
-              verifier BLOB NOT NULL, revision INTEGER NOT NULL, enabled INTEGER NOT NULL)""")
+              name TEXT PRIMARY KEY, uid TEXT UNIQUE NOT NULL, salt BYTEA NOT NULL,
+              verifier BYTEA NOT NULL, revision INTEGER NOT NULL, enabled INTEGER NOT NULL)""")
 
     def manage(self, name, action, password=None):
         if not re.fullmatch(NAME, name):
             raise ValueError(
                 "Use 3–48 lowercase letters, digits, underscores or hyphens."
             )
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with connect(self.path) as db:
             if action == "disable":
                 changed = db.execute(
                     "UPDATE accounts SET enabled=0,revision=revision+1 WHERE name=?",
@@ -59,10 +58,12 @@ class Accounts:
                 salt = secrets.token_bytes(16)
                 verifier = digest(password, salt)
                 if action == "create":
-                    db.execute(
-                        "INSERT INTO accounts VALUES(?,?,?,?,1,1)",
+                    new = db.execute(
+                        "INSERT INTO accounts VALUES(?,?,?,?,1,1) ON CONFLICT DO NOTHING",
                         (name, secrets.token_hex(16), salt, verifier),
                     )
+                    if not new.rowcount:
+                        raise ValueError("Account already exists.")
                     return
                 if action != "reset":
                     raise ValueError("Unknown action.")
@@ -86,7 +87,7 @@ class Accounts:
                 raise Throttled
             self.attempts.append((now, name))
         # Serialize memory-intensive hashes and do the same work for unknown names.
-        with self.hash_lock, closing(sqlite3.connect(self.path)) as db:
+        with self.hash_lock, connect(self.path) as db:
             row = db.execute(
                 "SELECT uid,salt,verifier,revision,enabled FROM accounts WHERE name=?",
                 (name,),
@@ -105,18 +106,18 @@ class Accounts:
         with self.lock:
             self.sessions.pop(token, None)
 
-    def identity(self, token):
+    def identity(self, token, *, include_revision=False):
         with self.lock:
             session = self.sessions.get(token)
         if session:
             uid, name, revision, expires = session
-            with closing(sqlite3.connect(self.path)) as db:
+            with connect(self.path) as db:
                 valid = db.execute(
                     "SELECT 1 FROM accounts WHERE uid=? AND revision=? AND enabled=1",
                     (uid, revision),
                 ).fetchone()
             if valid and expires > monotonic():
-                return uid, name
+                return (uid, name, revision) if include_revision else (uid, name)
             self.logout(token)
         return None
 
@@ -126,10 +127,10 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=["create", "reset", "disable", "bootstrap"])
     parser.add_argument("name", nargs="?")
     args = parser.parse_args()
-    accounts = Accounts(os.getenv("CORTEX_DB", "data/accounts.sqlite"))
+    accounts = Accounts(configured("data/accounts.sqlite"))
     if args.action == "bootstrap":
         # An interrupted first run can leave an empty file. Check rows instead.
-        with closing(sqlite3.connect(accounts.path)) as db:
+        with connect(accounts.path) as db:
             if db.execute("SELECT 1 FROM accounts WHERE enabled=1").fetchone():
                 parser.exit()
         args.action = "create"

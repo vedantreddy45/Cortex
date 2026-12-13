@@ -317,6 +317,7 @@
       align-items: start;
       gap: 14px;
     }
+    #developer,
     #scratch,
     #digestPanel {
       border: 1px solid #d9dfd6;
@@ -324,6 +325,7 @@
       background: #fff;
       padding: 17px 22px;
     }
+    #developer summary,
     #scratch summary,
     #digestPanel summary {
       font-size: 17px;
@@ -436,6 +438,24 @@
         Save a fact, ask in different words, and see how the model finds it.
       </p>
       <div id="status" role="status"></div>
+      <details id="developer" hidden>
+        <summary>Developer API keys</summary>
+        <p>One key works in one notebook. Read and write access includes deletion. Copy the secret once and keep it private.</p>
+        <form id="issue" class="tools">
+          <label>Label <input id="keyLabel" maxlength="60" required placeholder="Study agent" /></label>
+          <label>Notebook <input id="keyProfile" required pattern="[A-Za-z0-9_\-]{1,48}" value="practice" /></label>
+          <label>Access <select id="permission"><option value="read">Read only</option><option value="write">Read and write</option></select></label>
+          <label>Days <input type="number" id="days" min="1" max="365" value="30" required /></label>
+          <button class="primary">Create key</button>
+        </form>
+        <div id="secretPanel" hidden>
+          <label>Copy now. This value cannot be shown again.
+            <input id="newSecret" readonly autocomplete="off" />
+          </label>
+          <button id="hideSecret">Hide key</button>
+        </div>
+        <div id="grants"></div>
+      </details>
       <details id="scratch" hidden>
         <summary>Short-term memory</summary>
         <p>
@@ -939,6 +959,7 @@
         account = identity.name;
         $("who").textContent = account;
         $("logout").hidden = false;
+        $("developer").hidden=false;
       }
       $("scratch").hidden = !health.redis_configured;
       $("workspace").hidden = false;
@@ -1192,12 +1213,48 @@
 
     // Authentication cookies stay inside the browser. Clear all rendered notebook
     // state on sign-out instead of reusing a previous user's DOM.
-    async function auth(path, body) {
+    function hideKey() {
+      $("newSecret").value="";
+      $("secretPanel").hidden=true;
+    }
+    $("hideSecret").onclick=hideKey;
+    window.addEventListener("pagehide", hideKey);
+    async function loadKeys() {
+      const keys=await auth("keys");
+      $("grants").replaceChildren(...keys.map(key=>{
+        const item=node("p",key.label+" · "+key.profile+" · "+key.permission+" · expires "+new Date(key.expires*1000).toLocaleDateString()+" ");
+        item.append(action("Revoke", async()=>{
+          if(!confirm("Revoke this developer key?")) return;
+          hideKey();
+          await auth("keys/"+key.id,null,"DELETE");
+          await loadKeys();
+        }));
+        return item;
+      }));
+    }
+    $("developer").ontoggle=()=>{
+      hideKey();
+      if($("developer").open) run(loadKeys);
+    };
+    $("issue").onsubmit=(event)=>{
+      event.preventDefault();
+      run(async()=>{
+        hideKey();
+        const key=await auth("keys",{label:$("keyLabel").value,profile:$("keyProfile").value,permission:$("permission").value,days:Number($("days").value)});
+        if($("developer").open) {
+          $("newSecret").value=key.api_key;
+          $("secretPanel").hidden=false;
+        }
+        await loadKeys();
+      });
+    };
+    async function auth(path, body,method=body?"POST":"GET") {
       const res = await fetch("/auth/" + path, {
-        method: body ? "POST" : "GET",
+        method,
         headers: {
           "Content-Type": "application/json",
           "X-Cortex-Client": "web",
+          "X-Cortex-Account": account || "",
         },
         body: JSON.stringify(body),
       });

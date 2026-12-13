@@ -45,3 +45,7 @@ Adapt this wording to your own contributions. Describe which parts you built, st
 ## Before sharing
 
 Use only the clean source archive and the static case study. The screenshots use fictional data. Leave out personal notebooks, account verifiers, local Codex settings, downloaded models, certificates and environments. Choose a license before inviting redistribution. No public deployment, package registry release or repository publication is required to run the demo.
+
+## Optional v0.8 demonstration
+
+In the [sync lab](CLOUD.md), create a key privately before presenting. Show a preview, apply one fictional note, edit it on the server and pull it back. Explain why a changed version blocks an overwrite and why old versions stay local. Keep actual keys, connection strings and database dumps out of screenshots. The earlier benchmark measures v0.6 retrieval, so it cannot establish a PostgreSQL speedup.

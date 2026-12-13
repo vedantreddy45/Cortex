@@ -1,14 +1,13 @@
-"""A local memory engine. SQLite holds both the original sentences and vectors."""
+"""Versioned memories with SQLite or PostgreSQL and pgvector."""
 
 import re
-import sqlite3
-from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 import numpy as np
 
+from . import storage
 from .encoder import Encoder
 from .ingest import topic
 
@@ -56,7 +55,9 @@ def words(text):
 
 def clean(text):
     text = " ".join(text.split())
-    if not 1 <= len(text) <= 800:
+    if re.search(r"\bctx_[a-zA-Z0-9_-]{43}", text):
+        raise ValueError("Keep developer keys out of notebook text.")
+    if "\x00" in text or not 1 <= len(text) <= 800:
         raise ValueError("Enter 1 to 800 characters.")
     return text
 
@@ -71,10 +72,12 @@ class Memory:
     def __init__(self, path="data/cortex.sqlite", encoder=None):
         self.encoder = encoder or Encoder()
         self.temporary = None
-        self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.pg = storage.postgres(path)
+        self.path = path if self.pg else Path(path)
         with self.connect() as db:
-            db.executescript("""
+            if self.pg:
+                db.execute("CREATE EXTENSION IF NOT EXISTS vector")
+            schema = """
             CREATE TABLE IF NOT EXISTS priorities (
                 profile TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL,
                 priority INTEGER NOT NULL CHECK(priority IN (-1,0,1)),
@@ -92,17 +95,21 @@ class Memory:
             );
             CREATE UNIQUE INDEX IF NOT EXISTS current_text
             ON memories(profile, text) WHERE active=1;
-            """)
+            CREATE TABLE IF NOT EXISTS removed (
+                profile TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(profile,id)
+            );
+            """
+            if self.pg:
+                # Use a fixed-size index key even for long, multi-byte notes.
+                schema = (
+                    schema.replace("vector BLOB", "vector vector(384)")
+                    .replace("BLOB", "BYTEA")
+                    .replace("memories(profile, text)", "memories(profile, md5(text))")
+                )
+            db.executescript(schema)
 
-    @contextmanager
     def connect(self):
-        db = sqlite3.connect(self.path)
-        db.row_factory = sqlite3.Row
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
+        return storage.connect(self.path)
 
     def save(
         self, profile, text, *, replace_id=None, source="manual", expected_version=None
@@ -130,14 +137,13 @@ class Memory:
             vector = self.encoder.encode(text).astype("<f4").tobytes()
             prepared.append((item, text, vector))
         with self.connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            storage.lock_profile(db, profile)
             return [
                 self._write(db, profile, item, text, vector)
                 for item, text, vector in prepared
             ]
 
-    @staticmethod
-    def _write(db, profile, item, text, vector):
+    def _write(self, db, profile, item, text, vector):
         replace_id = item.get("replace_id")
         source = item.get("source", "manual")
         expected = item.get("expected_version")
@@ -167,11 +173,17 @@ class Memory:
             if old is None:
                 raise KeyError(replace_id)
             version = old["version"] + 1
+        statement = "INSERT INTO memories VALUES(?,?,?,?,?,?,?,1) RETURNING *"
+        if self.pg:
+            statement = (
+                "INSERT INTO memories VALUES(?,?,?,?,?::vector,?,?,1) RETURNING *"
+            )
+            vector = storage.vector_literal(np.frombuffer(vector, dtype="<f4"))
         row = db.execute(
-            "INSERT INTO memories VALUES(?,?,?,?,?,?,?,1) RETURNING *",
+            statement,
             (
                 profile,
-                replace_id or uuid4().hex,
+                replace_id or item.get("new_id") or uuid4().hex,
                 version,
                 text,
                 vector,
@@ -228,7 +240,7 @@ class Memory:
         if type(priority) is not int or priority not in (-1, 0, 1):
             raise ValueError("Choose -1, 0 or 1.")
         with self.connect() as db:
-            db.execute("BEGIN IMMEDIATE")
+            storage.lock_profile(db, profile)
             current = db.execute(
                 "SELECT version FROM memories WHERE profile=? AND id=? AND active=1",
                 (profile, key),
@@ -236,7 +248,7 @@ class Memory:
             if not current or expected_version != current["version"]:
                 raise StaleVersion
             db.execute(
-                "INSERT OR REPLACE INTO priorities VALUES(?,?,?,?)",
+                "INSERT INTO priorities VALUES(?,?,?,?) ON CONFLICT(profile,id,version) DO UPDATE SET priority=excluded.priority",
                 (profile, key, expected_version, priority),
             )
         return {"id": key, "version": expected_version, "priority": priority}
@@ -253,20 +265,29 @@ class Memory:
 
     def delete(self, profile, key, expected_version=None):
         with self.connect() as db:
+            storage.lock_profile(db, profile)
             if expected_version is not None:
-                db.execute("BEGIN IMMEDIATE")
                 current = db.execute(
                     "SELECT version FROM memories WHERE profile=? AND id=? AND active=1",
                     (profile, key),
                 ).fetchone()
                 if current and current["version"] != expected_version:
                     raise StaleVersion
+            return self._remove(db, profile, key)
+
+    @staticmethod
+    def _remove(db, profile, key):
+        db.execute("DELETE FROM priorities WHERE profile=? AND id=?", (profile, key))
+        count = db.execute(
+            "DELETE FROM memories WHERE profile=? AND id=?", (profile, key)
+        ).rowcount
+        if count:
+            # Keep only an opaque marker. An offline device must distinguish
+            # a deletion from a note the other device has never seen.
             db.execute(
-                "DELETE FROM priorities WHERE profile=? AND id=?", (profile, key)
+                "INSERT INTO removed VALUES(?,?) ON CONFLICT DO NOTHING", (profile, key)
             )
-            return db.execute(
-                "DELETE FROM memories WHERE profile=? AND id=?", (profile, key)
-            ).rowcount
+        return count
 
     def query_vector(self, profile, query):
         if self.temporary is None:
@@ -288,10 +309,26 @@ class Memory:
         query_vector = self.query_vector(profile, query)
         terms = words(query)
         matches = []
-        for row in self._active(profile, as_of):
-            vector = np.frombuffer(row["vector"], dtype="<f4")
-            # With unit-length vectors the dot product is cosine similarity.
-            semantic = float(np.clip(query_vector @ vector, -1, 1))
+        if self.pg and as_of is None:
+            # PostgreSQL computes cosine distance in the database. Hybrid
+            # still needs all keyword candidates, so only pure semantic search
+            # limits rows before combining scores.
+            sql = """SELECT id,version,text,source,created,1-(vector <=> ?::vector) AS similarity
+                   FROM memories WHERE profile=? AND active=1 ORDER BY similarity DESC,created DESC"""
+            args = (storage.vector_literal(query_vector), profile)
+            if mode == "semantic":
+                sql += " LIMIT ?"
+                args += (limit,)
+            with self.connect() as db:
+                rows = db.execute(sql, args).fetchall()
+        else:
+            rows = self._active(profile, as_of)
+        for row in rows:
+            if self.pg and as_of is None:
+                semantic = float(row["similarity"])
+            else:
+                vector = np.frombuffer(row["vector"], dtype="<f4")
+                semantic = float(np.clip(query_vector @ vector, -1, 1))
             shared = terms & words(row["text"])
             keyword = len(shared) / max(1, len(terms))
             score = {

@@ -1,0 +1,17 @@
+**
+!requirements.txt
+!setup_model.py
+!models/
+!models/model.onnx
+!models/tokenizer.json
+!cortex/
+!cortex/*.py
+!cortex/index.html
+!deploy/
+!deploy/wheels/
+!deploy/wheels/*.whl
+!models/rank-tokenizer.json
+!models/ranker.onnx
+!models/flan-tokenizer.json
+!models/flan-encoder.onnx
+!models/flan-decoder.onnx

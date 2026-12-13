@@ -1,0 +1,45 @@
+services:
+  api:
+    build: .
+    image: cortex-memory:0.6
+    restart: unless-stopped
+    environment:
+      CORTEX_HOST: ${CORTEX_HOST:-localhost}
+    volumes:
+      - notebooks:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 192
+    networks: [private]
+    logging: &logging
+      driver: local
+      options: { max-size: "10m", max-file: "3" }
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      CORTEX_HOST: ${CORTEX_HOST:-localhost}
+    ports:
+      - "${CORTEX_BIND:-127.0.0.1}:${CORTEX_HTTP_PORT:-18080}:80"
+      - "${CORTEX_BIND:-127.0.0.1}:${CORTEX_HTTPS_PORT:-18443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - configuration:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [private, public]
+    logging: *logging
+networks:
+  private:
+    internal: true
+  public: {}
+volumes:
+  notebooks: {}
+  certificates: {}
+  configuration: {}

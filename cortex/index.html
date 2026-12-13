@@ -1,0 +1,1345 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cortex · Memory lab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f6f1;
+      color: #192f2b;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+    }
+    main,
+    header {
+      width: min(1120px, 92%);
+      margin: auto;
+    }
+    header,
+    .row,
+    .tools,
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header,
+    .line {
+      justify-content: space-between;
+    }
+    header {
+      padding: 21px 0;
+      border-bottom: 1px solid #d6dbd4;
+    }
+    strong {
+      font-size: 23px;
+      letter-spacing: -1px;
+    }
+    .pill,
+    small,
+    label,
+    .tag {
+      font-size: 13px;
+      color: #50635d;
+    }
+    .pill,
+    .tag {
+      background: #dfefe4;
+      border-radius: 20px;
+      padding: 5px 12px;
+      color: #1c6547;
+    }
+    .tag {
+      background: #eeeee7;
+      color: #43524f;
+    }
+    h1 {
+      font:
+        normal clamp(42px, 6vw, 68px) / 1.1 Georgia,
+        serif;
+      letter-spacing: -2px;
+      margin: 38px 0 8px;
+    }
+    p {
+      margin: 6px 0 16px;
+    }
+    h2 {
+      font-size: 21px;
+      margin: 0 0 16px;
+      letter-spacing: -0.6px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.18fr;
+      gap: 22px;
+      margin: 28px 0;
+    }
+    section {
+      background: #fff;
+      border: 1px solid #d9dfd6;
+      border-radius: 18px;
+      padding: clamp(16px, 2.4vw, 30px);
+      min-width: 0;
+    }
+    textarea,
+    input,
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      min-width: 0;
+      border-radius: 9px;
+      border: 1px solid #cbd2cd;
+      background: white;
+      padding: 10px 13px;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 89px;
+    }
+    input {
+      flex: 1;
+    }
+    button,
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    button:hover {
+      background: #edf4ee;
+    }
+    button.primary {
+      background: #195844;
+      color: white;
+      border-color: #195844;
+    }
+    button.primary:hover {
+      background: #103e31;
+    }
+    .tools {
+      gap: 8px;
+      margin: 10px 0 17px;
+    }
+    .tools button,
+    select {
+      font-size: 13px;
+      padding: 6px 10px;
+    }
+    .tools button {
+      border-radius: 16px;
+    }
+    article {
+      border-top: 1px solid #e4e7e0;
+      padding: 16px 0 6px;
+      overflow-wrap: anywhere;
+    }
+    article button {
+      border: none;
+      padding: 3px;
+      font-size: 13px;
+      color: #48645e;
+    }
+    article button:last-child {
+      color: #984736;
+    }
+    article p {
+      margin: 4px 0 9px;
+    }
+    details {
+      padding: 12px 0;
+      font-size: 14px;
+    }
+    details p {
+      margin-top: 10px;
+    }
+    meter {
+      width: 100%;
+      height: 13px;
+      accent-color: #195844;
+    }
+    #status {
+      color: #8c3728;
+      margin: 10px 0;
+    }
+    .match {
+      background: #f0f7f0;
+      border: 1px solid #daeadb;
+      border-radius: 12px;
+      margin: 13px 0;
+      padding: 15px;
+    }
+    .score {
+      font: 600 15px monospace;
+      color: #175641;
+    }
+    #cutoff {
+      width: 95px;
+      vertical-align: middle;
+      accent-color: #195844;
+      padding: 0;
+    }
+    #result:empty::before,
+    #notes:empty::before {
+      content: attr(data-empty);
+      color: #64746f;
+      font-size: 14px;
+    }
+    footer {
+      padding-bottom: 36px;
+    }
+    @media (max-width: 780px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .row input {
+        flex-basis: 180px;
+      }
+      h1 {
+        margin-top: 24px;
+      }
+    }
+
+    section {
+      align-self: start;
+    }
+    select {
+      max-width: 100%;
+    }
+    #review select {
+      width: 100%;
+      margin-top: 8px;
+    }
+    #review input {
+      accent-color: #195844;
+      margin-right: 8px;
+    }
+    #review label {
+      font-size: 15px;
+    }
+    #review article {
+      padding: 10px 0;
+    }
+    #timeline {
+      max-height: 320px;
+      overflow: auto;
+    }
+    #timeline article {
+      padding: 10px 0;
+    }
+    #timeline button {
+      color: #195844;
+    }
+    #snapshot {
+      background: #fff3d4;
+      padding: 8px 12px;
+      border-radius: 8px;
+    }
+    #conversation {
+      border-bottom: 1px solid #d6dbd4;
+      margin-bottom: 16px;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+    #login {
+      max-width: 410px;
+      margin: 8vh auto;
+      background: white;
+      padding: 30px;
+      border: 1px solid #d6dbd4;
+      border-radius: 18px;
+    }
+    #login input {
+      display: block;
+      width: 100%;
+      margin: 6px 0 16px;
+    }
+    #network {
+      background: #fff;
+      border: 1px solid #d9dfd6;
+      border-radius: 16px;
+      padding: 17px 22px;
+    }
+    #network summary {
+      font-size: 17px;
+    }
+    #links {
+      max-height: 370px;
+      overflow: auto;
+    }
+    #links article {
+      padding: 12px 0;
+    }
+    .triple {
+      display: grid;
+      grid-template-columns: 1fr minmax(90px, 1fr) 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+    .triple button {
+      background: #e6f3e9;
+      color: #15543d !important;
+      padding: 10px;
+      border-radius: 10px;
+      overflow-wrap: anywhere;
+    }
+    .triple span {
+      text-align: center;
+      font-size: 13px;
+      color: #50635d;
+    }
+    .triple span:after {
+      content: "";
+      display: block;
+      border-bottom: 2px solid #86a696;
+      margin: 4px 0;
+    }
+    #entity {
+      max-width: 60%;
+    }
+
+    .labrow {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+      gap: 14px;
+    }
+    #digestPanel {
+      border: 1px solid #d9dfd6;
+      border-radius: 16px;
+      background: #fff;
+      padding: 17px 22px;
+    }
+    #digestPanel summary {
+      font-size: 17px;
+    }
+    #digestResult,
+    #pathResult,
+    .explain {
+      overflow-wrap: anywhere;
+    }
+    #digestResult article {
+      padding: 9px 0;
+    }
+    #budget {
+      width: 84px;
+    }
+    #pathForm input {
+      width: 110px;
+    }
+    #pathForm {
+      padding-top: 14px;
+    }
+    .explain {
+      border-top: 1px solid #cee3cf;
+      margin-top: 12px;
+    }
+    .explain div {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .labrow > * {
+      min-width: 0;
+    }
+    .priority {
+      max-width: 100px;
+      font-size: 12px;
+    }
+    @media (max-width: 780px) {
+      .labrow {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Use the whole row for evidence when one explorer is open. */
+    @media (min-width: 781px) {
+      .labrow:has(details[open]) {
+        grid-template-columns: 1fr;
+      }
+      #digestResult {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 20px;
+      }
+      #digestResult > small {
+        grid-column: 1/-1;
+      }
+    }
+    #digestResult article p {
+      margin-bottom: 2px;
+    }
+    #digestResult article {
+      padding: 6px 0;
+    }
+  </style>
+  <form id="login" hidden>
+    <h2>Sign in to Cortex</h2>
+    <label
+      >Username<input
+        id="username"
+        required
+        autocomplete="username"
+        pattern="[a-z0-9_-]{3,48}"
+    /></label>
+    <label
+      >Password<input
+        id="password"
+        type="password"
+        autocomplete="current-password"
+        required
+        maxlength="256"
+    /></label>
+    <button class="primary">Sign in</button>
+    <p id="loginError" role="alert"></p>
+  </form>
+  <div id="workspace" hidden>
+    <header>
+      <div class="row">
+        <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#195844" />
+          <g fill="none" stroke="#d4f5b6" stroke-width="2">
+            <path d="M6 13l12-6 12 6-12 6zM6 18l12 6 12-6M6 23l12 6 12-6" />
+          </g></svg
+        ><strong>Cortex</strong>
+      </div>
+      <div class="row">
+        <span class="pill" id="who">● Local · CPU</span
+        ><button hidden id="logout">Sign out</button
+        ><label
+          >Notebook
+          <select id="profile">
+            <option value="practice">Practice</option>
+            <option value="personal">Personal</option>
+          </select></label
+        >
+      </div>
+    </header>
+    <main>
+      <h1>Memory lab</h1>
+      <p>
+        Save a fact, ask in different words, and see how the model finds it.
+      </p>
+      <div id="status" role="status"></div>
+      <div class="labrow">
+        <details id="digestPanel">
+          <summary>Memory digest</summary>
+          <p>Group similar facts and keep the original evidence.</p>
+          <form id="pack" class="tools">
+            <label
+              >Token budget
+              <input
+                id="budget"
+                type="number"
+                min="1"
+                max="4096"
+                required
+                value="128" /></label
+            ><button class="primary">Build digest</button>
+          </form>
+          <div id="digestResult" aria-live="polite"></div>
+        </details>
+        <details id="network">
+          <summary>Knowledge graph</summary>
+          <p>
+            Follow a relationship by clicking an entity. Open the evidence to
+            check the original words.
+          </p>
+          <div class="tools">
+            <select id="entity" aria-label="Explore entity"></select
+            ><button id="allNodes">Show all</button
+            ><small id="graphCount"></small>
+          </div>
+          <form id="pathForm" class="tools">
+            <input id="start" aria-label="Start entity" value="You" required />
+            <input
+              id="steps"
+              aria-label="Comma-separated relations"
+              value="builds, uses"
+              required
+            />
+            <button>Trace path</button>
+          </form>
+          <div id="pathResult" aria-live="polite"></div>
+          <div id="links"></div>
+        </details>
+      </div>
+      <div class="grid">
+        <section>
+          <h2>1 &nbsp; Store a memory</h2>
+          <details id="conversation">
+            <summary>Import a conversation</summary>
+            <p>
+              One message per line. Label speakers with User: or Assistant: and
+              leave out private details. Unlabelled lines count as your own.
+            </p>
+            <textarea
+              id="transcript"
+              aria-label="Conversation"
+              placeholder="User: I live in Pune. I study Python.&#10;Assistant: Tell me more."
+            ></textarea>
+            <div class="tools">
+              <select aria-label="Extraction method" id="method">
+                <option value="flan">FLAN-T5 · review</option>
+                <option value="rules" selected>English rules</option>
+                <option value="minilm">Rules + MiniLM</option></select
+              ><button id="sample">Try sample</button
+              ><button id="preview">Preview facts</button>
+            </div>
+            <div id="review"></div>
+            <button id="apply" class="primary" hidden>Save selected</button>
+          </details>
+          <form id="write">
+            <textarea
+              id="note"
+              aria-label="Memory"
+              required
+              maxlength="800"
+              placeholder="I'm studying recurrent neural networks (RNNs)."
+            ></textarea>
+            <div class="line">
+              <button type="button" id="examples">Load 4 examples</button
+              ><button type="button" hidden id="cancel">Cancel edit</button
+              ><button class="primary" id="save">Save memory</button>
+            </div>
+          </form>
+          <details id="log">
+            <summary>Timeline &amp; export</summary>
+            <p>
+              Choose a version to search the entire notebook as it was then.
+            </p>
+            <button id="export">Download history (JSON)</button>
+            <div id="timeline"></div>
+          </details>
+          <div class="line">
+            <small id="count">Saved memories</small><small>Newest first</small>
+          </div>
+          <div
+            id="notes"
+            data-empty="Start with the examples or add your own sentence."
+          ></div>
+        </section>
+        <section>
+          <h2>2 &nbsp; Recall by meaning</h2>
+          <div id="snapshot" hidden>
+            <span id="when"></span> <button id="now">Back to now</button>
+          </div>
+          <form id="read">
+            <div class="row">
+              <input
+                aria-label="Question"
+                id="query"
+                required
+                maxlength="800"
+                value="What am I learning?"
+              /><button class="primary">Search</button
+              ><button type="button" id="ask">Ask</button>
+            </div>
+            <div class="tools" id="prompts"></div>
+            <div class="line">
+              <label
+                >Method
+                <select id="mode">
+                  <option value="hybrid">Hybrid</option>
+                  <option value="fusion">Rank fusion</option>
+                  <option value="advanced">Cross-encoder</option>
+                  <option value="semantic">Meaning only</option>
+                  <option value="keyword">Keywords only</option>
+                </select></label
+              >
+              <label
+                >Cutoff
+                <input
+                  type="range"
+                  id="cutoff"
+                  min="0"
+                  max="1"
+                  step=".05"
+                  value=".25"
+                />
+                <output id="value">0.25</output></label
+              >
+            </div>
+          </form>
+          <br />
+          <div
+            id="result"
+            aria-live="polite"
+            data-empty="Search to see the closest memories and their scores."
+          ></div>
+          <small
+            >Ask quotes the closest source at a fixed hybrid cutoff of 0.30.
+            Search uses your settings above.</small
+          >
+          <details open>
+            <summary>How does Cortex decide?</summary>
+            <p>
+              MiniLM turns each sentence into 384 numbers. Similar directions
+              indicate related meanings. Keyword search checks how many distinct
+              query terms appear in a note after removing common words.
+            </p>
+            <p>
+              Hybrid uses 80% meaning and 20% keyword overlap. A score is a
+              ranking signal, not a probability. Rank fusion combines meaning,
+              terms and graph links. Cross-encoder scores the best candidates
+              again. Note priorities affect both new modes. Lower the cutoff to
+              include weaker matches.
+            </p>
+          </details>
+        </section>
+      </div>
+      <footer>
+        <small
+          >Local SQLite storage · Practice and Personal share this machine.
+          Avoid sensitive data. Deleting a memory removes its saved
+          versions.</small
+        >
+      </footer>
+    </main>
+  </div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    // Revisions guard against stale results when users change notebooks mid-request.
+    let account = null,
+      graphNumber = 0,
+      key = "local",
+      editing = null,
+      searchNumber = 0,
+      version = null,
+      asOf = null,
+      refreshNumber = 0,
+      previewNumber = 0,
+      logNumber = 0;
+    // textContent keeps a pasted HTML snippet inert even inside search results.
+    const node = (tag, text, cls = "") => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      el.className = cls;
+      return el;
+    };
+    function action(label, fn) {
+      const b = node("button", label);
+      b.type = "button";
+      b.onclick = () => run(fn);
+      return b;
+    }
+    async function run(fn) {
+      $("status").textContent = "";
+      try {
+        await fn();
+      } catch (err) {
+        $("status").textContent = err.message;
+      }
+    }
+    async function api(path, method = "GET", body) {
+      const res = await fetch("/v1/" + $("profile").value + "/" + path, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Cortex-Key": key,
+          "X-Cortex-Client": "web",
+          "X-Cortex-Account": account || "",
+        },
+        body: JSON.stringify(body),
+      });
+      if (account && res.status === 401) {
+        location.reload();
+        throw Error("Session expired.");
+      }
+      const data = await res.json();
+      if (!res.ok)
+        throw Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Check your input or reload the page.",
+        );
+      return data;
+    }
+    function reset() {
+      editing = null;
+      version = null;
+      $("note").value = "";
+      $("save").textContent = "Save memory";
+      $("cancel").hidden = true;
+      $("examples").hidden = $("profile").value !== "practice";
+    }
+    function invalidate() {
+      searchNumber++;
+      $("result").replaceChildren();
+    }
+    async function refresh() {
+      const current = ++refreshNumber;
+      resetGraph();
+      clearPreview();
+      invalidate();
+      $("timeline").replaceChildren();
+      logNumber++;
+      if ($("log").open) await loadLog();
+      const profile = $("profile").value,
+        rows = await api("memories");
+      if (current !== refreshNumber || profile !== $("profile").value) return;
+      $("notes").replaceChildren();
+      $("count").textContent = rows.length + " saved";
+      for (const item of rows) {
+        const card = node("article", ""),
+          buttons = node("div", "", "row"),
+          path = "memories/" + item.id;
+        card.append(node("p", item.text));
+        buttons.append(
+          node("small", "v" + item.version, "tag"),
+          priorityPicker(item),
+          action("Edit", () => {
+            editing = item.id;
+            version = item.version;
+            $("note").value = item.text;
+            $("note").focus();
+            $("save").textContent = "Update";
+            $("cancel").hidden = false;
+            $("examples").hidden = true;
+          }),
+          action("History", async () => {
+            const history = await api(path + "/history");
+            versions.replaceChildren(
+              ...history.map((v) =>
+                node(
+                  "p",
+                  "v" +
+                    v.version +
+                    " · " +
+                    new Date(v.created).toLocaleString() +
+                    " — " +
+                    v.text,
+                ),
+              ),
+            );
+            versions.hidden = !versions.hidden;
+          }),
+          action("Delete", async () => {
+            if (confirm("Delete this memory and its history?")) {
+              await api(path, "DELETE");
+              if (editing === item.id) reset();
+              await refresh();
+            }
+          }),
+        );
+        const versions = node("small", "");
+        versions.hidden = true;
+        card.append(buttons, versions);
+        $("notes").append(card);
+      }
+    }
+    async function search() {
+      const n = ++searchNumber,
+        mode = $("mode").value;
+      const hits = await api("search", "POST", {
+        query: $("query").value,
+        minimum: +$("cutoff").value,
+        mode,
+        as_of: asOf,
+      });
+      if (n !== searchNumber) return;
+      $("result").replaceChildren(
+        node(
+          "small",
+          hits.length
+            ? "Top matches · " + hits.length
+            : "No match. Try a lower cutoff or another question.",
+        ),
+      );
+      for (const hit of hits) {
+        const card = node("article", "", "match"),
+          bar = node("meter", "");
+        bar.min = -1;
+        bar.max = 1;
+        bar.value = hit.semantic;
+        bar.setAttribute("aria-label", "Meaning similarity");
+        card.append(
+          node("div", hit.score.toFixed(3) + " · " + mode, "score"),
+          node("p", hit.text),
+          node("small", citation(hit)),
+          node("br", ""),
+          node(
+            "small",
+            "Meaning " +
+              hit.semantic.toFixed(3) +
+              " · Keyword " +
+              hit.keyword.toFixed(3),
+          ),
+          bar,
+          node("small", "Shared terms: " + (hit.shared.join(", ") || "none")),
+        );
+        if (hit.rrf !== undefined) card.append(explain(hit));
+        $("result").append(card);
+      }
+    }
+    $("write").onsubmit = (e) => {
+      e.preventDefault();
+      run(async () => {
+        // A slow save must not clear a draft typed while the request ran.
+        const original = $("note").value,
+          profile = $("profile").value,
+          target = editing;
+        const result = await api(
+          editing ? "memories/" + editing : "memories",
+          editing ? "PATCH" : "POST",
+          editing
+            ? { text: $("note").value, expected_version: version }
+            : { text: $("note").value },
+        );
+        if (profile !== $("profile").value) return;
+        if (original === $("note").value && target === editing) reset();
+        await refresh();
+        if (result.duplicate)
+          $("status").textContent = "Already saved. No duplicate added.";
+      });
+    };
+    $("read").onsubmit = (e) => {
+      e.preventDefault();
+      run(search);
+    };
+    $("profile").onchange = () => {
+      reset();
+      setSnapshot(null);
+      $("transcript").value = "";
+      $("query").value = "What am I learning?";
+      $("notes").replaceChildren();
+      run(refresh);
+    };
+    $("cancel").onclick = reset;
+    $("examples").onclick = () =>
+      run(async () => {
+        $("profile").disabled = true;
+        try {
+          for (const text of [
+            "I'm studying recurrent neural networks (RNNs).",
+            "I prefer coding in Python.",
+            "My favorite sport is badminton.",
+            "I live in Pune.",
+          ])
+            await api("memories", "POST", { text });
+          await refresh();
+          await search();
+        } finally {
+          $("profile").disabled = false;
+        }
+      });
+    $("query").oninput = invalidate;
+    $("cutoff").oninput = () => {
+      $("value").textContent = (+$("cutoff").value).toFixed(2);
+      invalidate();
+    };
+    $("cutoff").onchange = $("mode").onchange = () => run(search);
+    for (const q of [
+      "What am I learning?",
+      "Which programming language do I like?",
+      "Where is my home?",
+    ])
+      $("prompts").append(
+        action(q, () => {
+          $("query").value = q;
+          return search();
+        }),
+      );
+    run(async () => {
+      const health = await (await fetch("/v1/health")).json();
+      if (health.accounts) {
+        const identity = await auth("me");
+        if (!identity.name) {
+          $("login").hidden = false;
+          return;
+        }
+        account = identity.name;
+        $("who").textContent = account;
+        $("logout").hidden = false;
+      }
+      $("workspace").hidden = false;
+      if (health.ollama) $("method").add(new Option("Local Ollama", "ollama"));
+      if (health.key_required) key = prompt("Cortex key") || "";
+      await refresh();
+    });
+
+    function citation(hit) {
+      return (
+        hit.source +
+        " · v" +
+        hit.version +
+        " · " +
+        new Date(hit.created).toLocaleString()
+      );
+    }
+    $("ask").onclick = () =>
+      run(async () => {
+        const n = ++searchNumber;
+        const response = await api("ask", "POST", {
+          query: $("query").value,
+          as_of: asOf,
+        });
+        if (n !== searchNumber) return;
+        $("result").replaceChildren(
+          node(
+            "small",
+            response.answer
+              ? "Closest saved answer"
+              : "No reliable match. Try another question.",
+          ),
+        );
+        response.evidence.forEach((hit, index) => {
+          const card = node("article", "", index === 0 ? "match" : "");
+          card.append(
+            node("p", hit.text),
+            node(
+              "small",
+              "[" +
+                (index + 1) +
+                "] " +
+                citation(hit) +
+                " · score " +
+                hit.score.toFixed(3),
+            ),
+          );
+          $("result").append(card);
+        });
+      });
+    // Parsing roles first prevents assistant guesses from becoming personal facts.
+    function messages() {
+      return $("transcript")
+        .value.split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const match = line.match(/^(user|assistant|system):\s*(.*)$/i);
+          return match
+            ? { role: match[1].toLowerCase(), content: match[2] }
+            : { role: "user", content: line };
+        });
+    }
+    function clearPreview() {
+      previewNumber++;
+      $("review").replaceChildren();
+      $("apply").hidden = true;
+    }
+    $("transcript").oninput = $("method").onchange = clearPreview;
+    $("sample").onclick = () => {
+      clearPreview();
+      $("transcript").value =
+        "User: I live in Pune. I study Python.\nAssistant: Do you like sports?\nUser: I enjoy badminton.";
+    };
+    $("preview").onclick = () =>
+      run(async () => {
+        clearPreview();
+        const n = previewNumber;
+        $("preview").disabled = true;
+        let quotes;
+        try {
+          quotes = await api("preview", "POST", {
+            messages: messages(),
+            method: $("method").value,
+          });
+        } finally {
+          $("preview").disabled = false;
+        }
+        if (n !== previewNumber) return;
+        $("review").append(
+          node(
+            "small",
+            quotes.length
+              ? "Review the selected facts before saving."
+              : "No facts detected. Try a short sentence like “I study Python.”",
+          ),
+        );
+        const choices = [];
+        for (const quote of quotes) {
+          const row = node("article", ""),
+            label = node("label", quote.text),
+            check = node("input", "");
+          check.type = "checkbox";
+          check.disabled = quote.duplicate;
+          check.checked =
+            !quote.duplicate && !quote.related.length && !quote.prediction;
+          label.prepend(check);
+          row.append(
+            label,
+            node("br", ""),
+            node(
+              "small",
+              quote.topic +
+                " · turn " +
+                quote.turn +
+                (quote.duplicate ? " · already saved" : ""),
+            ),
+          );
+          if (quote.advice) {
+            check.checked = false;
+            const a = quote.advice;
+            const msg =
+              "FLAN-T5 suggests " +
+              a.recommendation +
+              " · personal score " +
+              a.personal_score +
+              (a.disagreement === undefined
+                ? ""
+                : " · disagreement " + a.disagreement);
+            row.append(
+              node("p", msg),
+              node(
+                "small",
+                "Review this suggestion. Tick and select any replacement yourself.",
+              ),
+            );
+          }
+          if (quote.prediction) {
+            row.append(
+              node(
+                "p",
+                "MiniLM matched “" +
+                  quote.prediction.example +
+                  "” (similarity " +
+                  quote.prediction.similarity +
+                  "). Tick to confirm.",
+              ),
+            );
+          }
+          const target = node("select", "");
+          target.setAttribute("aria-label", "What to do with " + quote.text);
+          target.add(new Option("Keep both", ""));
+          if (quote.related.length && !quote.duplicate) {
+            row.append(
+              node(
+                "p",
+                "Related facts found. Tick to save and choose how to handle them.",
+              ),
+              target,
+            );
+            quote.related.forEach((old) =>
+              target.add(new Option("Replace: " + old.text, old.id)),
+            );
+          }
+          $("review").append(row);
+          choices.push({ check, target, quote });
+        }
+        $("apply").hidden = !quotes.some((q) => !q.duplicate);
+        $("apply").onclick = () =>
+          run(async () => {
+            const facts = choices
+              .filter((c) => c.check.checked)
+              .map(({ target, quote }) => {
+                const old = quote.related.find(
+                  (item) => item.id === target.value,
+                );
+                return {
+                  text: quote.text,
+                  turn: quote.turn,
+                  replace_id: old?.id,
+                  expected_version: old?.version,
+                };
+              });
+            if (!facts.length) throw Error("Tick at least one fact to save.");
+            $("apply").disabled = $("profile").disabled = true;
+            try {
+              const saved = await api("import", "POST", { facts });
+              if (n === previewNumber) $("transcript").value = "";
+              await refresh();
+              $("status").textContent =
+                "Saved " +
+                saved.filter((row) => !row.duplicate).length +
+                " new versions.";
+            } finally {
+              $("apply").disabled = $("profile").disabled = false;
+            }
+          });
+      });
+    // Preserve the server timestamp exactly. Converting to a JS Date for storage
+    // would lose microseconds and could exclude the chosen version.
+    function setSnapshot(created) {
+      asOf = created;
+      resetGraph();
+      $("snapshot").hidden = !created;
+      $("when").textContent = created
+        ? "Searching as of " + new Date(created).toLocaleString()
+        : "";
+      invalidate();
+    }
+    $("now").onclick = () => {
+      setSnapshot(null);
+      run(search);
+    };
+    async function loadLog() {
+      const n = ++logNumber;
+      const rows = await api("timeline");
+      if (n !== logNumber) return;
+      $("timeline").replaceChildren();
+      for (const row of rows) {
+        const card = node("article", "");
+        card.append(
+          node("small", citation(row)),
+          node("p", row.text),
+          action("Search from here", () => {
+            setSnapshot(row.created);
+            $("query").focus();
+            return search();
+          }),
+        );
+        $("timeline").append(card);
+      }
+    }
+    $("log").ontoggle = () => {
+      if ($("log").open) run(loadLog);
+    };
+    $("export").onclick = () =>
+      run(async () => {
+        const profile = $("profile").value;
+        const rows = await api("timeline");
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(rows, null, 2)], {
+            type: "application/json",
+          }),
+        );
+        const a = node("a", "");
+        a.href = url;
+        a.download = profile + "-history.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+    // Authentication cookies stay inside the browser. Clear all rendered notebook
+    // state on sign-out instead of reusing a previous user's DOM.
+    async function auth(path, body) {
+      const res = await fetch("/auth/" + path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Cortex-Client": "web",
+        },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok)
+        throw Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Invalid sign-in details.",
+        );
+      return data;
+    }
+    $("login").onsubmit = async (event) => {
+      event.preventDefault();
+      const password = $("password").value;
+      $("password").value = "";
+      try {
+        await auth("login", { name: $("username").value, password });
+        location.reload();
+      } catch (err) {
+        $("loginError").textContent = err.message;
+      }
+    };
+    $("logout").onclick = () =>
+      run(async () => {
+        await auth("logout", {});
+        location.reload();
+      });
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) location.reload();
+    });
+
+    // A graph is a list of directed edges. Clicking either endpoint performs a
+    // one-hop traversal. Selecting another endpoint lets us explore a second hop.
+    function resetGraph() {
+      graphNumber++;
+      $("digestResult").replaceChildren();
+      $("pathResult").replaceChildren();
+      $("links").replaceChildren();
+      $("entity").replaceChildren();
+      $("graphCount").textContent = "";
+      if ($("network").open) run(loadGraph);
+    }
+    $("network").ontoggle = resetGraph;
+    async function loadGraph() {
+      const n = ++graphNumber;
+      const graph = await api(
+        "graph" + (asOf ? "?as_of=" + encodeURIComponent(asOf) : ""),
+      );
+      if (n !== graphNumber) return;
+      const labels = new Map(graph.nodes.map((item) => [item.id, item.label]));
+      const focus = $("entity");
+      focus.add(new Option("All entities", ""));
+      for (const [id, label] of labels) focus.add(new Option(label, id));
+      function draw(id) {
+        focus.value = id;
+        const edges = graph.edges.filter(
+          (edge) => !id || edge.from === id || edge.to === id,
+        );
+        $("graphCount").textContent =
+          edges.length +
+          (edges.length === 1 ? " relationship" : " relationships") +
+          (asOf ? " · historical snapshot" : "");
+        $("links").replaceChildren();
+        if (!edges.length)
+          $("links").append(
+            node("p", "Try saving “I am building Cortex using Python.”"),
+          );
+        for (const edge of edges) {
+          const card = node("article", ""),
+            line = node("div", "", "triple"),
+            sources = node("details", "");
+          line.append(
+            action(labels.get(edge.from), () => draw(edge.from)),
+            node("span", edge.relation + " →"),
+            action(labels.get(edge.to), () => draw(edge.to)),
+          );
+          sources.append(node("summary", "Evidence · " + edge.sources.length));
+          for (const key of edge.sources) {
+            const note = graph.evidence[key];
+            sources.append(node("p", note.text), node("small", citation(note)));
+          }
+          card.append(line, sources);
+          $("links").append(card);
+        }
+      }
+      focus.onchange = () => draw(focus.value);
+      $("allNodes").onclick = () => draw("");
+      draw("");
+    }
+
+    // Derive displays from the current snapshot. Discard requests from a previous
+    // notebook if the user switched while the models were running.
+    function priorityPicker(item) {
+      const select = node("select", "", "priority");
+      select.setAttribute("aria-label", "Priority for " + item.text);
+      for (const [label, value] of [
+        ["Normal", 0],
+        ["Pinned", 1],
+        ["Lower", -1],
+      ])
+        select.add(new Option(label, value));
+      select.value = String(item.priority);
+      select.onchange = () =>
+        run(async () => {
+          const chosen = Number(select.value);
+          select.disabled = true;
+          try {
+            await api("memories/" + item.id + "/priority", "POST", {
+              priority: chosen,
+              expected_version: item.version,
+            });
+            await refresh();
+          } finally {
+            select.disabled = false;
+            select.value = String(item.priority);
+          }
+        });
+      return select;
+    }
+    function explain(hit) {
+      const box = node("details", "", "explain");
+      box.append(
+        node("summary", "Why this result?"),
+        node("p", "Expanded query · " + hit.rewrite),
+      );
+      for (const [key, label] of [
+        ["rrf", "Reciprocal rank fusion"],
+        ["cross_encoder", "Cross-encoder"],
+        ["graph", "Graph link"],
+        ["importance", "Importance"],
+        ["retention", "Retention"],
+        ["priority", "Your priority"],
+      ]) {
+        if (hit[key] === undefined) continue;
+        const line = node("div", "");
+        line.append(node("span", label), node("b", String(hit[key])));
+        box.append(line);
+      }
+      box.append(
+        node(
+          "small",
+          hit.also_supported_by.length + " equivalent notes grouped",
+        ),
+      );
+      return box;
+    }
+    $("pack").onsubmit = (e) => {
+      e.preventDefault();
+      run(async () => {
+        const n = graphNumber,
+          box = $("digestResult");
+        const digest = await api("digest", "POST", {
+          budget: Number($("budget").value),
+          as_of: asOf,
+        });
+        if (n !== graphNumber) return;
+        box.replaceChildren(
+          node(
+            "small",
+            digest.total +
+              " notes · " +
+              digest.clusters +
+              " groups · " +
+              digest.original_tokens +
+              " → " +
+              digest.tokens +
+              " tokens",
+          ),
+        );
+        for (const group of digest.evidence) {
+          const row = node("article", "");
+          row.append(
+            node("p", group.quote),
+            node(
+              "small",
+              group.sources
+                .map((s) => s.id.slice(0, 8) + " · v" + s.version)
+                .join(" / "),
+            ),
+          );
+          box.append(row);
+        }
+        if (digest.omitted)
+          box.append(node("small", digest.omitted + " groups outside budget"));
+      });
+    };
+    $("pathForm").onsubmit = (e) => {
+      e.preventDefault();
+      run(async () => {
+        const n = graphNumber,
+          box = $("pathResult");
+        const data = await api("trace", "POST", {
+          start: $("start").value,
+          relations: $("steps")
+            .value.split(",")
+            .map((x) => x.trim()),
+          as_of: asOf,
+        });
+        if (n !== graphNumber) return;
+        box.replaceChildren(node("small", data.paths.length + " paths found"));
+        for (const path of data.paths) {
+          const row = node("article", "", "match");
+          row.append(node("b", path.answer));
+          for (const step of path.steps)
+            row.append(
+              node(
+                "p",
+                step.subject + " → " + step.relation + " → " + step.object,
+              ),
+              node(
+                "small",
+                step.sources.map((id) => data.evidence[id].text).join(" / "),
+              ),
+            );
+          box.append(row);
+        }
+      });
+    };
+  </script>
+</html>

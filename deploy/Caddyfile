@@ -1,0 +1,16 @@
+{
+    admin off
+    skip_install_trust
+}
+{$CORTEX_HOST} {
+    request_body {
+        max_size 512KB
+    }
+    header {
+        Referrer-Policy "no-referrer"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        -Server
+    }
+    reverse_proxy api:8000
+}

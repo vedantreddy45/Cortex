@@ -1,0 +1,29 @@
+{
+  "pairs": [
+    ["I live in Pune.", "Where is my home?"],
+    ["I'm studying recurrent neural networks (RNNs).", "What am I learning?"],
+    ["I prefer coding in Python.", "Which programming language do I like?"],
+    ["My favorite sport is badminton.", "What sport do I enjoy?"],
+    ["My dog is called Rocky.", "What is my pet's name?"],
+    ["I play the piano on weekends.", "Which instrument do I play?"],
+    ["My laptop runs Ubuntu.", "What operating system is on my computer?"],
+    ["I take the train to college.", "How do I commute to campus?"],
+    ["I am building Cortex using FastAPI.", "What stack does my Cortex project use?"],
+    ["FastAPI uses Starlette.", "Which framework does FastAPI depend on?"],
+    ["I work at a robotics laboratory.", "Where is my job?"],
+    ["I enjoy baking sourdough.", "What kind of bread do I make?"],
+    ["I use SQLite for offline storage.", "Which database stores local data?"],
+    ["My houseplants need watering every Tuesday.", "When do I water my plants?"],
+    ["I travel to Goa each winter.", "Where do I vacation during winter?"],
+    ["I read detective fiction in the evening.", "Which genre of books do I read?"],
+    ["My headphones are made by Sony.", "Who manufactured my headphones?"],
+    ["I go swimming before breakfast.", "When do I swim?"],
+    ["I drink green tea after lunch.", "What do I drink in the afternoon?"],
+    ["My next exam is linear algebra.", "What is the subject of my upcoming test?"]
+  ],
+  "unanswered": [
+    "What is my birthday?", "What is my sister's name?", "Where was I born?",
+    "Which mobile phone do I own?", "What is my favourite painting?",
+    "What colour is my bicycle?", "Who is my dentist?", "Which football team do I support?"
+  ]
+}

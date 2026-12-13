@@ -1,0 +1,32 @@
+name: Cortex checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -c requirements.txt '.[mcp]'
+      - run: python setup_model.py
+      - run: ruff check cortex cortex_sdk integrations tests benchmarks examples deploy portfolio setup_model.py
+      - run: ruff format --check cortex cortex_sdk integrations tests benchmarks examples deploy portfolio setup_model.py
+      - run: python -m pytest -q
+      - run: python -m examples.workflow
+      - run: python -m examples.evaluate
+      - run: python portfolio/build.py
+      - run: python portfolio/package.py
+
+      - run: docker compose config -q
+      - run: python -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
+      - run: docker build --network=none -t cortex-memory:0.6 .
+      - run: docker compose up -d --no-build --wait --wait-timeout 100
+      - run: python deploy/smoke.py --restart
+      - if: always()
+        run: docker compose down

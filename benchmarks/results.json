@@ -1,0 +1,165 @@
+{
+  "keyword": {
+    "top1": 6,
+    "top3": 7,
+    "mrr3": 0.325,
+    "false_matches": 0,
+    "median_ms": 1.91,
+    "p95_ms": 3.28,
+    "errors": [
+      {
+        "question": "Where is my home?",
+        "expected": "I live in Pune.",
+        "returned": []
+      },
+      {
+        "question": "What am I learning?",
+        "expected": "I'm studying recurrent neural networks (RNNs).",
+        "returned": []
+      },
+      {
+        "question": "Which programming language do I like?",
+        "expected": "I prefer coding in Python.",
+        "returned": []
+      },
+      {
+        "question": "What sport do I enjoy?",
+        "expected": "My favorite sport is badminton.",
+        "returned": [
+          "I enjoy baking sourdough."
+        ]
+      },
+      {
+        "question": "What is my pet's name?",
+        "expected": "My dog is called Rocky.",
+        "returned": []
+      },
+      {
+        "question": "What operating system is on my computer?",
+        "expected": "My laptop runs Ubuntu.",
+        "returned": []
+      },
+      {
+        "question": "How do I commute to campus?",
+        "expected": "I take the train to college.",
+        "returned": []
+      },
+      {
+        "question": "What stack does my Cortex project use?",
+        "expected": "I am building Cortex using FastAPI.",
+        "returned": []
+      },
+      {
+        "question": "Where is my job?",
+        "expected": "I work at a robotics laboratory.",
+        "returned": []
+      },
+      {
+        "question": "What kind of bread do I make?",
+        "expected": "I enjoy baking sourdough.",
+        "returned": []
+      },
+      {
+        "question": "Which database stores local data?",
+        "expected": "I use SQLite for offline storage.",
+        "returned": []
+      },
+      {
+        "question": "When do I water my plants?",
+        "expected": "My houseplants need watering every Tuesday.",
+        "returned": []
+      },
+      {
+        "question": "When do I swim?",
+        "expected": "I go swimming before breakfast.",
+        "returned": []
+      },
+      {
+        "question": "What is the subject of my upcoming test?",
+        "expected": "My next exam is linear algebra.",
+        "returned": []
+      }
+    ]
+  },
+  "semantic": {
+    "top1": 20,
+    "top3": 20,
+    "mrr3": 1.0,
+    "false_matches": 2,
+    "median_ms": 2.29,
+    "p95_ms": 3.24,
+    "errors": [
+      {
+        "question": "What is my sister's name?",
+        "expected": null,
+        "returned": [
+          "My dog is called Rocky."
+        ]
+      },
+      {
+        "question": "Which mobile phone do I own?",
+        "expected": null,
+        "returned": [
+          "My headphones are made by Sony."
+        ]
+      }
+    ]
+  },
+  "hybrid": {
+    "top1": 19,
+    "top3": 19,
+    "mrr3": 0.95,
+    "false_matches": 0,
+    "median_ms": 2.07,
+    "p95_ms": 3.19,
+    "errors": [
+      {
+        "question": "Where is my home?",
+        "expected": "I live in Pune.",
+        "returned": []
+      }
+    ]
+  },
+  "fusion": {
+    "top1": 20,
+    "top3": 20,
+    "mrr3": 1.0,
+    "false_matches": 1,
+    "median_ms": 3.21,
+    "p95_ms": 4.23,
+    "errors": [
+      {
+        "question": "What is my sister's name?",
+        "expected": null,
+        "returned": [
+          "My dog is called Rocky."
+        ]
+      }
+    ]
+  },
+  "advanced": {
+    "top1": 17,
+    "top3": 17,
+    "mrr3": 0.85,
+    "false_matches": 0,
+    "median_ms": 26.0,
+    "p95_ms": 31.97,
+    "errors": [
+      {
+        "question": "How do I commute to campus?",
+        "expected": "I take the train to college.",
+        "returned": []
+      },
+      {
+        "question": "What kind of bread do I make?",
+        "expected": "I enjoy baking sourdough.",
+        "returned": []
+      },
+      {
+        "question": "What is the subject of my upcoming test?",
+        "expected": "My next exam is linear algebra.",
+        "returned": []
+      }
+    ]
+  }
+}

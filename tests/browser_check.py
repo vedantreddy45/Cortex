@@ -1,0 +1,163 @@
+"""Optional real-browser smoke test. Uses a random loopback port and disposable data."""
+
+import os
+import socket
+import threading
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import uvicorn
+from playwright.sync_api import sync_playwright
+
+from cortex.accounts import Accounts
+from cortex.api import create_app
+
+
+def check(page):
+    page.set_default_timeout(5000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto("/")
+    page.click("#examples")
+    page.wait_for_selector("#result .match")
+    assert "RNNs" in page.inner_text("#result")
+    if os.getenv("CORTEX_SCREENSHOT"):
+        page.screenshot(path=os.environ["CORTEX_SCREENSHOT"], full_page=True)
+    page.select_option("#mode", "advanced")
+    page.locator(".explain summary").first.click()
+    page.get_by_text("Expanded query", exact=False).first.wait_for()
+    page.fill("#note", "I am learning recurrent neural networks (RNNs).")
+    page.click("#save")
+    page.get_by_text("5 saved").wait_for()
+    page.click("#read .primary")
+    page.locator(".explain summary").first.click()
+    page.click("#digestPanel summary")
+    page.click("#pack button")
+    page.locator("#digestResult article").first.wait_for()
+    if os.getenv("CORTEX_RANK_IMAGE"):
+        page.screenshot(path=os.environ["CORTEX_RANK_IMAGE"], full_page=True)
+    page.click("#digestPanel summary")
+    page.locator("#notes article").first.get_by_text("Delete").click()
+    page.get_by_text("4 saved").wait_for()
+    page.locator("#notes select").first.select_option("1")
+    page.wait_for_function(
+        "document.querySelector('#notes select').value==='1' && !document.querySelector('#notes select').disabled"
+    )
+    page.select_option("#mode", "keyword")
+    page.get_by_text("No match.", exact=False).wait_for()
+    page.select_option("#profile", "personal")
+    page.get_by_text("0 saved").wait_for()
+    page.click("#conversation summary")
+    page.select_option("#method", "minilm")
+    page.fill("#transcript", "User: I relocated to Delhi.")
+    page.click("#preview")
+    page.get_by_text("MiniLM matched", exact=False).wait_for()
+    assert not page.locator("#review input").is_checked()
+    page.select_option("#method", "rules")
+    page.click("#sample")
+    page.click("#preview")
+    page.click("#apply")
+    page.get_by_text("3 saved").wait_for()
+    page.fill("#query", "Where do I live?")
+    page.click("#ask")
+    page.locator("#result").get_by_text("I live in Pune.").wait_for()
+    page.select_option("#method", "flan")
+    page.fill("#transcript", "User: I live in Mumbai.")
+    page.click("#preview")
+    page.get_by_text("FLAN-T5 suggests", exact=False).wait_for()
+    assert not page.locator("#review input").is_checked()
+    page.select_option("#method", "rules")
+    page.fill("#transcript", "User: I now live in Mumbai.")
+    page.click("#preview")
+    page.locator("#review input").check()
+    page.locator("#review select").select_option(index=1)
+    page.click("#apply")
+    page.locator("#notes").get_by_text("I now live in Mumbai.").wait_for()
+    page.click("#log summary")
+    page.fill("#query", "Pune")
+    page.locator("#timeline article").filter(has_text="I live in Pune.").locator(
+        "button"
+    ).click()
+    page.locator("#result").get_by_text("I live in Pune.").wait_for()
+    page.click("#now")
+    page.get_by_text("No match.", exact=False).wait_for()
+    with page.expect_download() as exported:
+        page.click("#export")
+    assert "Mumbai" in exported.value.path().read_text()
+    page.locator("#notes article").first.get_by_text("Delete").click()
+    page.get_by_text("2 saved").wait_for()
+    page.set_viewport_size({"width": 375, "height": 800})
+    assert page.evaluate("document.body.scrollWidth") <= 375
+    assert not errors, errors
+
+
+def shared_check(page):
+    page.set_default_timeout(6000)
+    page.goto("/")
+
+    def sign_in(name):
+        page.fill("#username", name)
+        page.fill("#password", "test only password")
+        page.click("#login button")
+        page.get_by_text("0 saved").wait_for()
+
+    sign_in("alice")
+    page.fill("#note", "I am building Cortex using Python.")
+    page.click("#save")
+    page.get_by_text("1 saved").wait_for()
+    page.click("#network summary")
+    page.get_by_text("2 relationships").wait_for()
+    page.locator("#links").get_by_text("Python", exact=True).click()
+    page.get_by_text("1 relationship").wait_for()
+    page.click("#links summary")
+    page.locator("#links").get_by_text("I am building Cortex using Python.").wait_for()
+    page.click("#pathForm button")
+    page.locator("#pathResult b").get_by_text("Python").wait_for()
+    page.click("#allNodes")
+    page.locator("#links summary").first.click()
+    if os.getenv("CORTEX_GRAPH_IMAGE"):
+        page.screenshot(path=os.environ["CORTEX_GRAPH_IMAGE"], full_page=True)
+    page.click("#logout")
+    sign_in("bobby")
+    page.click("#network summary")
+    page.get_by_text("0 relationships").wait_for()
+    assert not page.locator("#links article").count()
+    page.click("#logout")
+    page.wait_for_selector("#login")
+
+
+def exercise(mode, workflow):
+    with TemporaryDirectory() as tmp, socket.socket() as sock, sync_playwright() as pw:
+        sock.bind(("127.0.0.1", 0))
+        path = Path(tmp) / "scratch.sqlite"
+        if mode == "accounts":
+            for name in ("alice", "bobby"):
+                Accounts(path).manage(name, "create", "test only password")
+        server = uvicorn.Server(
+            uvicorn.Config(create_app(path, mode=mode), log_level="warning")
+        )
+        thread = threading.Thread(
+            target=server.run, kwargs={"sockets": [sock]}, daemon=True
+        )
+        thread.start()
+        try:
+            for _ in range(100):
+                if server.started:
+                    break
+                time.sleep(0.05)
+            browser = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
+            workflow(
+                browser.new_page(base_url=f"http://127.0.0.1:{sock.getsockname()[1]}")
+            )
+            browser.close()
+            print("Browser workflow passed")
+        finally:
+            server.should_exit = True
+            thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    exercise("local", check)
+    exercise("accounts", shared_check)

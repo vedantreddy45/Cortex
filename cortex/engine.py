@@ -1,0 +1,339 @@
+"""A local memory engine. SQLite holds both the original sentences and vectors."""
+
+import re
+import sqlite3
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+import numpy as np
+
+from .encoder import Encoder
+from .ingest import topic
+
+
+class StaleVersion(Exception):
+    """The active row changed since the reader loaded it."""
+
+
+STOP = {
+    "i",
+    "me",
+    "my",
+    "we",
+    "our",
+    "you",
+    "your",
+    "a",
+    "an",
+    "the",
+    "is",
+    "was",
+    "are",
+    "am",
+    "to",
+    "for",
+    "of",
+    "in",
+    "on",
+    "what",
+    "which",
+    "do",
+    "did",
+    "how",
+    "where",
+    "when",
+    "who",
+    "about",
+    "currently",
+}
+
+
+def words(text):
+    return set(re.findall(r"\w+", text.casefold())) - STOP
+
+
+def clean(text):
+    text = " ".join(text.split())
+    if not 1 <= len(text) <= 800:
+        raise ValueError("Enter 1 to 800 characters.")
+    return text
+
+
+def public(row):
+    return {k: row[k] for k in ("id", "version", "text", "created", "source")} | {
+        "topic": topic(row["text"])
+    }
+
+
+class Memory:
+    def __init__(self, path="data/cortex.sqlite", encoder=None):
+        self.encoder = encoder or Encoder()
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as db:
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS priorities (
+                profile TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL,
+                priority INTEGER NOT NULL CHECK(priority IN (-1,0,1)),
+                PRIMARY KEY(profile,id,version)
+            );
+            CREATE TABLE IF NOT EXISTS observations (
+                profile TEXT NOT NULL, event TEXT NOT NULL, fingerprint BLOB NOT NULL,
+                PRIMARY KEY(profile,event)
+            );
+            CREATE TABLE IF NOT EXISTS memories (
+                profile TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL,
+                text TEXT NOT NULL, vector BLOB NOT NULL, source TEXT NOT NULL,
+                created TEXT NOT NULL, active INTEGER NOT NULL,
+                PRIMARY KEY(profile, id, version)
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS current_text
+            ON memories(profile, text) WHERE active=1;
+            """)
+
+    @contextmanager
+    def connect(self):
+        db = sqlite3.connect(self.path)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def save(
+        self, profile, text, *, replace_id=None, source="manual", expected_version=None
+    ):
+        return self.save_many(
+            profile,
+            [
+                {
+                    "text": text,
+                    "replace_id": replace_id,
+                    "source": source,
+                    "expected_version": expected_version,
+                }
+            ],
+        )[0]
+
+    def save_many(self, profile, items):
+        # Inference is slow. Finish it before locking the database, then commit
+        # everything together so one bad sentence cannot leave a partial import.
+        if not 1 <= len(items) <= 40:
+            raise ValueError("Select between 1 and 40 facts.")
+        prepared = []
+        for item in items:
+            text = clean(item["text"])
+            vector = self.encoder.encode(text).astype("<f4").tobytes()
+            prepared.append((item, text, vector))
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            return [
+                self._write(db, profile, item, text, vector)
+                for item, text, vector in prepared
+            ]
+
+    @staticmethod
+    def _write(db, profile, item, text, vector):
+        replace_id = item.get("replace_id")
+        source = item.get("source", "manual")
+        expected = item.get("expected_version")
+        if replace_id is not None:
+            current = db.execute(
+                "SELECT version FROM memories WHERE profile=? AND id=? AND active=1",
+                (profile, replace_id),
+            ).fetchone()
+            if not current:
+                raise KeyError(replace_id)
+            if expected is not None and current["version"] != expected:
+                raise StaleVersion
+        duplicate = db.execute(
+            "SELECT * FROM memories WHERE profile=? AND text=? AND active=1",
+            (profile, text),
+        ).fetchone()
+        if duplicate:
+            if replace_id is not None and duplicate["id"] != replace_id:
+                raise ValueError("Another memory already has this text.")
+            return public(duplicate) | {"duplicate": True}
+        version = 1
+        if replace_id is not None:
+            old = db.execute(
+                "UPDATE memories SET active=0 WHERE profile=? AND id=? AND active=1 RETURNING version",
+                (profile, replace_id),
+            ).fetchone()
+            if old is None:
+                raise KeyError(replace_id)
+            version = old["version"] + 1
+        row = db.execute(
+            "INSERT INTO memories VALUES(?,?,?,?,?,?,?,1) RETURNING *",
+            (
+                profile,
+                replace_id or uuid4().hex,
+                version,
+                text,
+                vector,
+                source,
+                datetime.now(UTC).isoformat(),
+            ),
+        ).fetchone()
+        return public(row) | {"duplicate": False}
+
+    def _active(self, profile, as_of=None):
+        with self.connect() as db:
+            if as_of is not None:
+                if as_of.utcoffset() is None:
+                    raise ValueError("Include a timezone with the snapshot time.")
+                # Pick ONE version per id *before* scoring. Otherwise an old,
+                # highly similar version can outrank the version valid then.
+                return db.execute(
+                    """
+                    SELECT * FROM (
+                        SELECT *, ROW_NUMBER() OVER(PARTITION BY id ORDER BY version DESC) AS position
+                        FROM memories WHERE profile=? AND created<=?
+                    ) WHERE position=1 ORDER BY created DESC
+                """,
+                    (profile, as_of.astimezone(UTC).isoformat(timespec="microseconds")),
+                ).fetchall()
+            return db.execute(
+                "SELECT * FROM memories WHERE profile=? AND active=1 ORDER BY created DESC",
+                (profile,),
+            ).fetchall()
+
+    def list(self, profile, as_of=None):
+        return [public(row) for row in self._active(profile, as_of)]
+
+    def history(self, profile, key):
+        with self.connect() as db:
+            return [
+                public(row)
+                for row in db.execute(
+                    "SELECT * FROM memories WHERE profile=? AND id=? ORDER BY version DESC",
+                    (profile, key),
+                )
+            ]
+
+    def priorities(self, profile):
+        with self.connect() as db:
+            return {
+                (r["id"], r["version"]): r["priority"]
+                for r in db.execute(
+                    "SELECT * FROM priorities WHERE profile=?", (profile,)
+                )
+            }
+
+    def rate(self, profile, key, expected_version, priority):
+        if type(priority) is not int or priority not in (-1, 0, 1):
+            raise ValueError("Choose -1, 0 or 1.")
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current = db.execute(
+                "SELECT version FROM memories WHERE profile=? AND id=? AND active=1",
+                (profile, key),
+            ).fetchone()
+            if not current or expected_version != current["version"]:
+                raise StaleVersion
+            db.execute(
+                "INSERT OR REPLACE INTO priorities VALUES(?,?,?,?)",
+                (profile, key, expected_version, priority),
+            )
+        return {"id": key, "version": expected_version, "priority": priority}
+
+    def digest(self, profile, budget=128, as_of=None):
+        from .intelligence import digest
+
+        return digest(self, profile, budget, as_of)
+
+    def trace(self, profile, start, relations, as_of=None):
+        from .graph import follow
+
+        return follow(self.list(profile, as_of), start, relations)
+
+    def delete(self, profile, key, expected_version=None):
+        with self.connect() as db:
+            if expected_version is not None:
+                db.execute("BEGIN IMMEDIATE")
+                current = db.execute(
+                    "SELECT version FROM memories WHERE profile=? AND id=? AND active=1",
+                    (profile, key),
+                ).fetchone()
+                if current and current["version"] != expected_version:
+                    raise StaleVersion
+            db.execute(
+                "DELETE FROM priorities WHERE profile=? AND id=?", (profile, key)
+            )
+            return db.execute(
+                "DELETE FROM memories WHERE profile=? AND id=?", (profile, key)
+            ).rowcount
+
+    def search(self, profile, query, limit=5, minimum=0.25, mode="hybrid", as_of=None):
+        if (
+            mode not in {"semantic", "keyword", "hybrid", "fusion", "advanced"}
+            or not 1 <= limit <= 50
+            or not 0 <= minimum <= 1
+        ):
+            raise ValueError("Invalid retrieval settings.")
+        query = clean(query)
+        if mode in {"fusion", "advanced"}:
+            from .retrieval import advanced
+
+            return advanced(self, profile, query, limit, minimum, as_of, mode)
+        query_vector = self.encoder.encode(query)
+        terms = words(query)
+        matches = []
+        for row in self._active(profile, as_of):
+            vector = np.frombuffer(row["vector"], dtype="<f4")
+            # With unit-length vectors the dot product is cosine similarity.
+            semantic = float(np.clip(query_vector @ vector, -1, 1))
+            shared = terms & words(row["text"])
+            keyword = len(shared) / max(1, len(terms))
+            score = {
+                "semantic": semantic,
+                "keyword": keyword,
+                "hybrid": 0.8 * semantic + 0.2 * keyword,
+            }[mode]
+            if score >= minimum:
+                matches.append(
+                    public(row)
+                    | {
+                        "score": round(score, 5),
+                        "semantic": round(semantic, 5),
+                        "keyword": round(keyword, 5),
+                        "shared": sorted(shared),
+                    }
+                )
+        return sorted(matches, key=lambda hit: hit["score"], reverse=True)[:limit]
+
+    def context(self, profile, query, budget=128, mode="hybrid"):
+        """Pack complete memories into a token budget. No generated claims."""
+        if not 1 <= budget <= 4096:
+            raise ValueError("Use a budget of 1 to 4096 tokens.")
+        lines = []
+        ids = []
+        tokenizer = self.encoder.tokenizer
+        for hit in self.search(profile, query, limit=20, mode=mode):
+            candidate = "\n".join(lines + [f"- {hit['text']}"])
+            if len(tokenizer.encode(candidate, add_special_tokens=False).ids) <= budget:
+                lines.append(f"- {hit['text']}")
+                ids.append(hit["id"])
+        text = "\n".join(lines)
+        return {
+            "text": text,
+            "ids": ids,
+            "tokens": len(tokenizer.encode(text, add_special_tokens=False).ids),
+        }
+
+    def answer(self, profile, query, as_of=None):
+        # An extractive answer has an exact, inspectable citation. A cutoff
+        # reduces weak matches but cannot guarantee that the quote answers it.
+        hits = self.search(profile, query, limit=3, minimum=0.30, as_of=as_of)
+        return {"answer": hits[0]["text"] if hits else None, "evidence": hits}
+
+    def timeline(self, profile):
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM memories WHERE profile=? ORDER BY created DESC",
+                (profile,),
+            )
+            return [public(row) | {"active": bool(row["active"])} for row in rows]

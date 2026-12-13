@@ -110,3 +110,7 @@ Go to [lessons 8–15](ADVANCED.md) for FLAN-T5 scoring, semantic consolidation,
 ## Lesson 17
 
 [Try the local and cloud sync lab](CLOUD.md). Save a local note, issue a notebook-scoped key, pull an edit from PostgreSQL and predict which changes need review.
+
+## Lesson 18
+
+[Run a background sync worker](BACKGROUND.md) between two local apps. Predict which changes transfer automatically and why a worker waits longer when the other app is unavailable.

@@ -1,6 +1,6 @@
 # Cortex Python SDK and MCP bridge
 
-Both clients call a running Cortex v0.8 API. Neither opens a SQLite file or loads MiniLM. This keeps authentication, notebook selection, automatic decisions and historical versions consistent with the web app.
+Both clients call a running Cortex v0.9 API. Neither opens a SQLite file or loads MiniLM. This keeps authentication, notebook selection, automatic decisions and historical versions consistent with the web app.
 
 ## Installation
 
@@ -147,3 +147,7 @@ with MemoryClient(
 ```
 
 The SDK sends a bearer header. For the HTTP-backed MCP server, set `CORTEX_URL`, `CORTEX_API_KEY`, `CORTEX_PROFILE` and optionally `CORTEX_CA_FILE` in its private environment. Do not mix account credentials, a local shared key or a developer key. The direct Codex notebook stays separate. Run [sync](../docs/CLOUD.md) from the full project checkout. The lightweight SDK exposes snapshot and conditional change calls without installing a local encoder.
+
+## Local worker controls in v0.9
+
+Use a client for the single-user app with the paired profile. Call `sync_status()` for aggregate state and `control_sync("pause")`, `control_sync("resume")` or `control_sync("now")` to schedule work. Off profiles return state `off` and reject commands. These calls cannot change destinations, supply credentials or enable deletion. The HTTP client itself never starts a worker. See [lesson 18](../docs/BACKGROUND.md).

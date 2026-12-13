@@ -159,6 +159,16 @@ class MemoryClient:
             raise ValueError("Invalid key identifier.")
         return self._request("DELETE", "/auth/keys/" + key_id)
 
+    def sync_status(self):
+        """Return aggregate state for the configured local profile only."""
+        return self._request("GET", "background")
+
+    def control_sync(self, action):
+        """Request a pass, pause at the next item, or resume."""
+        if action not in ("now", "pause", "resume"):
+            raise ValueError("Choose now, pause or resume.")
+        return self._request("POST", "background/" + action)
+
     def snapshot(self):
         return self._request("GET", "sync")
 

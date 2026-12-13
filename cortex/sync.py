@@ -1,9 +1,10 @@
-"""Run on the local computer. No background upload and no stored credentials."""
+"""Shared reconciliation logic. Manual CLI previews changes by default."""
 
 import argparse
 import hashlib
 import os
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 from cortex_sdk import CortexError, MemoryClient
@@ -36,13 +37,64 @@ def plan(local, remote, base, gone_here, gone_there):
     return "conflict"
 
 
-def synchronize(memory, profile, client, *, apply=False, allow_delete=False):
+class SyncBusy(Exception):
+    """A second worker or manual sync already owns this notebook."""
+
+
+@contextmanager
+def exclusive(memory, profile):
+    # Linux releases this advisory lock even if a process crashes. Never hold a
+    # SQLite writer transaction while waiting on the other server.
+    import fcntl
+
+    path = memory.path.resolve()
+    with path.with_name(f"{path.name}.sync-{profile}.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SyncBusy("Another sync is running for this profile.") from None
+        yield
+
+
+def synchronize(
+    memory,
+    profile,
+    client,
+    *,
+    apply=False,
+    allow_delete=False,
+    automatic=False,
+    cancelled=None,
+):
     if (
         memory.pg
         or not re.fullmatch(r"[A-Za-z0-9_-]{1,48}", profile)
         or profile != client.profile
     ):
         raise ValueError("Choose a matching, single-user SQLite notebook.")
+    if automatic and (allow_delete or not apply):
+        raise ValueError("Automatic sync cannot propagate deletions.")
+    with exclusive(memory, profile):
+        return _reconcile(
+            memory, profile, client, apply, allow_delete, automatic, cancelled
+        )
+
+
+def _reconcile(memory, profile, client, apply, allow_delete, automatic, cancelled):
+    if automatic:
+        # A newly created or restored local file may have lost its pairing.
+        # Require a deliberate manual apply before even contacting the peer.
+        with memory.connect() as db:
+            paired = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_peer'"
+            ).fetchone()
+            if (
+                not paired
+                or not db.execute(
+                    "SELECT 1 FROM sync_peer WHERE profile=?", (profile,)
+                ).fetchone()
+            ):
+                raise ValueError("Run a manual sync to pair this profile first.")
     remote = client.snapshot()
     scope = hashlib.sha256((client.origin + "|" + remote["scope"]).encode()).hexdigest()
     with memory.connect() as db:
@@ -51,7 +103,7 @@ def synchronize(memory, profile, client, *, apply=False, allow_delete=False):
         )
         db.execute("""CREATE TABLE IF NOT EXISTS sync_versions(
             profile TEXT, id TEXT, here INTEGER, there INTEGER, PRIMARY KEY(profile,id))""")
-        if apply:
+        if apply and not automatic:
             db.execute(
                 "INSERT INTO sync_peer VALUES(?,?) ON CONFLICT DO NOTHING",
                 (profile, scope),
@@ -59,7 +111,7 @@ def synchronize(memory, profile, client, *, apply=False, allow_delete=False):
         peer = db.execute(
             "SELECT scope FROM sync_peer WHERE profile=?", (profile,)
         ).fetchone()
-        if peer and peer[0] != scope:
+        if (automatic and not peer) or (peer and peer[0] != scope):
             raise ValueError("This notebook is paired with another destination.")
         base = {
             r[0]: (r[1], r[2])
@@ -77,6 +129,8 @@ def synchronize(memory, profile, client, *, apply=False, allow_delete=False):
     remote_text = {r["text"]: mid for mid, r in there.items()}
     reports = []
     for mid in sorted(here.keys() | there.keys() | base.keys()):
+        if cancelled and cancelled():
+            break
         left, right = here.get(mid), there.get(mid)
         op = plan(left, right, base.get(mid), mid in lg, mid in rg)
         if (op == "push" and remote_text.get(left["text"], mid) != mid) or (
@@ -154,7 +208,7 @@ def main():
                 apply=args.apply,
                 allow_delete=args.allow_delete,
             )
-    except (ValueError, CortexError) as exc:
+    except (ValueError, CortexError, SyncBusy) as exc:
         parser.exit(1, str(exc) + "\n")
     print("Apply" if args.apply else "Preview", len(results), "items")
     for row in results:

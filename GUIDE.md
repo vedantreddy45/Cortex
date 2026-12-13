@@ -18,6 +18,7 @@ For a safe demo, run `.venv/bin/python -m examples.release_demo` in another term
 
 | Release | Experiment | Where to look |
 |---|---|---|
+| 0.9 | Watch two local notebooks reconcile in the background | [Automatic sync lab](docs/BACKGROUND.md) |
 | 0.8 | Compare SQLite with pgvector, create a scoped key and sync a notebook | [Server and offline lab](docs/CLOUD.md) |
 | 0.7 | Keep a temporary plan separate from saved notes | [Short-term memory and caching](docs/REDIS.md) |
 | 0.5 | Review a possible conflict and consolidate paraphrases | Import a conversation → FLAN-T5, then Memory digest |
@@ -133,6 +134,8 @@ All paths below start with `/v1/{profile}`. Use practice or personal to share da
 
 | Method | Path | Input |
 |---|---|---|
+| GET | /background | State, last check, counts and next wait for the selected profile |
+| POST | /background/{action} | Local worker controls. Choose pause, resume or now |
 | GET / POST | /sync | Account mode only. Read a current snapshot or apply one expected-version change. See [sync rules](docs/CLOUD.md) |
 | GET / POST / DELETE | /short-term/{thread} | Read, append a text field or clear one Redis thread. Returns notes and remaining_ms |
 | GET / POST | /memories | List current notes or save a text field |

@@ -25,7 +25,7 @@ flowchart LR
 | pgvector | Store 384 numbers per note and calculate distances | Each side generates its own vectors |
 | Redis | Cache question vectors and keep temporary plans | No Redis content is synchronized |
 
-**Sync is opt-in, on demand and per notebook.** It transfers all eligible current facts in the named profile. Separate private notes into another profile before applying. Login sessions, API keys, source labels, past versions, votes, model weights, backups and temporary threads are outside the sync payload. API authentication uses the key in a request header. The remote service can read the synchronized text.
+**Manual sync is opt-in, on demand and per notebook.** It transfers all eligible current facts in the named profile. Separate private notes into another profile before applying. Login sessions, API keys, source labels, past versions, votes, model weights, backups and temporary threads are outside the sync payload. API authentication uses the key in a request header. The remote service can read the synchronized text.
 
 ## 2. Choose a server
 
@@ -50,7 +50,7 @@ export COMPOSE_FILE=compose.yaml:compose.postgres.yaml
 export COMPOSE_PROJECT_NAME=cortexpg
 export CORTEX_HTTP_PORT=28080 CORTEX_HTTPS_PORT=28443
 .venv/bin/python -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-docker build --network=none -t cortex-memory:0.8 .
+docker build --network=none -t cortex-memory:0.9 .
 docker compose --env-file data/pg.env up -d --no-build --wait
 docker compose --env-file data/pg.env exec api python -m cortex.accounts create student1
 docker compose --env-file data/pg.env exec -T edge cat /data/caddy/pki/authorities/local/root.crt > deploy/local-root.crt
@@ -152,6 +152,6 @@ A deletion leaves an opaque ID called a **tombstone**. Absence by itself cannot 
 
 ## 6. What pgvector changes
 
-The PostgreSQL schema stores each embedding in a `vector(384)` column. The expression `1 - (vector <=> query_vector)` converts cosine distance into similarity. Current semantic search can limit the ranked rows in SQL. Hybrid scoring also needs keyword evidence. Historical and advanced modes continue to use application-side scoring. This first implementation uses exact distances and a full current sync snapshot. It targets small notebooks. There is no background replication service, approximate vector index or automatic migration of full histories.
+The PostgreSQL schema stores each embedding in a `vector(384)` column. The expression `1 - (vector <=> query_vector)` converts cosine distance into similarity. Current semantic search can limit the ranked rows in SQL. Hybrid scoring also needs keyword evidence. Historical and advanced modes continue to use application-side scoring. This first implementation uses exact distances and a full current sync snapshot. It targets small notebooks. The manual command also supports an optional [local background worker](BACKGROUND.md) from v0.9 onward. Search uses exact distances and histories stay on each side.
 
 Read [storage.py](../cortex/storage.py), [the server operations](../cortex/replication.py), [the sync planner](../cortex/sync.py) and [the edge cases](../tests/test_cloud.py). Try disconnecting between preview and apply on a disposable notebook. Which facts stay available offline?

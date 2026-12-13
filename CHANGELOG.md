@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.9.0 · Automatic local sync
+
+- Added an opt-in worker for one previously paired single-user SQLite notebook and a loopback accounts app. Default behaviour remains offline.
+- Added pause, resume, check now and status in the dashboard and Python SDK. A Linux file lock prevents overlapping sync passes.
+- Added bounded retries for temporary outages and a pause on key or pairing errors. Conflicts stay unresolved and deletions remain manual.
+- Added [lesson 18](docs/BACKGROUND.md) and [a disposable two-app demonstration](examples/background_demo.py). No hosting subscription or external deployment is needed.
+
 ## 0.8.0 · Server storage and offline sync
 
 - Added a PostgreSQL backend with 384-dimensional pgvector storage and exact cosine search. SQLite remains the default.

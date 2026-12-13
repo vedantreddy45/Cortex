@@ -121,3 +121,7 @@ Start in [neural.py](neural.py) for the ONNX input arrays. Follow the review and
 [storage.py](storage.py) adapts parameter binding, row shapes and locks. SQLite uses a writer transaction. PostgreSQL uses an advisory transaction lock on the notebook so two requests cannot both act on the same old version. PostgreSQL stores 384-dimensional vectors and can compute cosine distance directly. The graph, digest and historical paths still share Python logic.
 
 [keys.py](keys.py) checks the account revision, expiry and hashed key. [replication.py](replication.py) applies one conditional change per transaction. [sync.py](sync.py) compares both current versions with the last agreed pair on the laptop. See [lesson 17](../docs/CLOUD.md) for conflict examples.
+
+## v0.9 · Background work
+
+[Worker](background.py) runs in the local FastAPI lifespan. Its condition variable wakes on a timer, manual request or shutdown. Each pass uses the [same sync planner](sync.py) as the CLI under a per-notebook file lock. The worker requires a previous pairing, uses a local destination and never opts into deletion. Study [lesson 18](../docs/BACKGROUND.md) before enabling it.

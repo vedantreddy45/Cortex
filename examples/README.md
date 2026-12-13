@@ -48,3 +48,7 @@ With ./run.sh running and the SDK plus MCP extra installed, run `.venv/bin/pytho
 ## v0.6 release demo
 
 Run `.venv/bin/python -m examples.release_demo` with the model files installed. [The demo](release_demo.py) is independent of the API and uses temporary data. Predict the digest group count, compare the returned city at the same cutoff and follow the three-hop path. The [presentation guide](../docs/PORTFOLIO.md) explains the sequence.
+
+## Automatic local sync
+
+After initial setup, run `.venv/bin/python -m examples.background_demo` from the project root. Two local apps use randomly assigned ports and disposable SQLite files. Watch an edit make a round trip, then follow [lesson 18](../docs/BACKGROUND.md) to set up a separate practice notebook.

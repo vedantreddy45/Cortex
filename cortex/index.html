@@ -317,6 +317,7 @@
       align-items: start;
       gap: 14px;
     }
+    #syncPanel,
     #developer,
     #scratch,
     #digestPanel {
@@ -325,6 +326,7 @@
       background: #fff;
       padding: 17px 22px;
     }
+    #syncPanel summary,
     #developer summary,
     #scratch summary,
     #digestPanel summary {
@@ -438,6 +440,17 @@
         Save a fact, ask in different words, and see how the model finds it.
       </p>
       <div id="status" role="status"></div>
+      <details id="syncPanel" hidden open>
+        <summary>Background sync · <span id="syncState"></span></summary>
+        <p id="syncSummary" aria-live="polite"></p>
+        <small id="syncTime"></small>
+        <div class="tools">
+          <button id="syncNow">Sync now</button>
+          <button id="syncToggle">Pause</button>
+          <button id="syncReload">Refresh notebook</button>
+        </div>
+        <small>Sync continues while the server runs, even if you switch notebooks. Review deletions manually.</small>
+      </details>
       <details id="developer" hidden>
         <summary>Developer API keys</summary>
         <p>One key works in one notebook. Read and write access includes deletion. Copy the secret once and keep it private.</p>
@@ -902,7 +915,44 @@
       if (confirm("Clear temporary notes for this notebook's dashboard?"))
         run(() => scratch("DELETE"));
     };
+    let syncTimer, syncSequence=0;
+    const syncIssues={
+      offline:"Peer unavailable. Retrying automatically.",
+      busy:"Another sync is running. Retrying automatically.",
+      database:"Local database unavailable. Retrying automatically.",
+      access:"Check the key and write permission. Restart after replacing a key.",
+      configuration:"Check your notebook pairing and data before resuming.",
+      request:"Check the peer and notebook configuration before resuming.",
+      unexpected:"Sync paused after an unexpected error.",
+    };
+    async function showSync(command) {
+      const seq=++syncSequence, profile=$("profile").value;
+      clearTimeout(syncTimer);
+      try {
+        const data=await api(command?"background/"+command:"background",command?"POST":"GET");
+        if(seq!==syncSequence || profile!==$("profile").value) return;
+        $("syncPanel").hidden=data.state==="off";
+        if(data.state==="off") return;
+        const c=data.counts;
+        $("syncState").textContent=data.state==="paused" && data.running ? "pausing" : data.state;
+        $("syncSummary").textContent=syncIssues[data.issue] ||
+          `Last pass · ${c.push||0} sent · ${c.pull||0} received · ${c.conflict||0} conflicts · ${(c.pending_delete_local||0)+(c.pending_delete_remote||0)} pending deletions`;
+        $("syncTime").textContent=(data.last_success?"Last check "+new Date(data.last_success).toLocaleTimeString():"No completed check yet")+
+          (data.next_seconds===null?"":" · Next check in "+Math.ceil(data.next_seconds)+"s");
+        $("syncToggle").textContent=data.state==="paused"?"Resume":"Pause";
+        $("syncNow").disabled=data.running || data.state==="paused";
+      } finally {
+        if(seq===syncSequence && !$("syncPanel").hidden)
+          syncTimer=setTimeout(()=>showSync().catch(()=>$("syncState").textContent="status unavailable"),2000);
+      }
+    }
+    $("syncToggle").onclick=()=>run(()=>showSync($("syncToggle").textContent==="Pause"?"pause":"resume"));
+    $("syncNow").onclick=()=>run(()=>showSync("now"));
+    // Avoid replacing a draft, historical results or an import preview during a pull.
+    $("syncReload").onclick=()=>run(refresh);
     $("profile").onchange = () => {
+      $("syncPanel").hidden=true;
+      if(!account) run(()=>showSync());
       hideRecent();
       $("draft").value = "";
       $("scratch").open = false;
@@ -965,6 +1015,7 @@
       $("workspace").hidden = false;
       if (health.ollama) $("method").add(new Option("Local Ollama", "ollama"));
       if (health.key_required) key = prompt("Cortex key") || "";
+      if (!health.accounts) await showSync();
       await refresh();
     });
 

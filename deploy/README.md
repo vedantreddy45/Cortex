@@ -34,7 +34,7 @@ Use a Linux host with Docker Compose and Python 3.14. First run the model setup 
 ```bash
 python3 setup_model.py
 python3 -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-docker build --network=none -t cortex-memory:0.8 .
+docker build --network=none -t cortex-memory:0.9 .
 docker compose -p cortexlab03 config -q
 docker compose -p cortexlab03 up -d --wait --no-build
 COMPOSE_PROJECT_NAME=cortexlab03 python3 deploy/smoke.py

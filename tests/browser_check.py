@@ -188,6 +188,37 @@ def exercise(mode, workflow):
             thread.join(timeout=5)
 
 
+def background_check():
+    from examples.background_demo import demo_apps
+
+    with demo_apps() as (device, peer, _), sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
+        page = browser.new_page(viewport={"width": 375, "height": 800})
+        page.set_default_timeout(10000)
+        page.goto(device.origin)
+        page.locator("#syncPanel").wait_for()
+        page.click("#syncToggle")
+        page.get_by_role("button", name="Resume", exact=True).wait_for()
+        assert device.sync_status()["state"] == "paused"
+        page.fill("#note", "Draft still here.")
+        peer.remember("I enjoy music.")
+        page.click("#syncToggle")
+        page.get_by_role("button", name="Pause", exact=True).wait_for()
+        page.click("#syncNow")
+        page.wait_for_function(
+            "document.querySelector('#syncState').textContent==='waiting'"
+        )
+        page.click("#syncReload")
+        page.get_by_text("I enjoy music.", exact=True).wait_for()
+        assert page.input_value("#note") == "Draft still here."
+        assert page.evaluate("document.body.scrollWidth") <= 375
+        page.select_option("#profile", "personal")
+        page.locator("#syncPanel").wait_for(state="hidden")
+        browser.close()
+        print("Background dashboard passed")
+
+
 if __name__ == "__main__":
+    background_check()
     exercise("local", check)
     exercise("accounts", shared_check)

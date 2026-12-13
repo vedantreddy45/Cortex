@@ -103,3 +103,7 @@ Without that variable, real Redis cases skip and fallback tests still run. CI su
 [Cloud tests](test_cloud.py) run on temporary SQLite files. Set `CORTEX_TEST_POSTGRES_URL` to a disposable PostgreSQL 17 database with pgvector to repeat the matrix. Tests create accounts and records. Never supply a real service. CI provides pgvector and Redis. Run `.venv/bin/python -m pytest -q tests/test_cloud.py` to exercise both sides.
 
 Predict what happens when a reply is lost after a successful push, two devices edit the same ID, or a token is used against a different profile. The tests check stored state after each operation. The browser check also exercises key creation, hiding the secret and revocation.
+
+## Local background sync
+
+Run `.venv/bin/python -m pytest -q tests/test_background.py`. The tests simulate temporary failures and rejected keys, check the file lock and use two real loopback servers for a complete round trip. The browser check also pauses and resumes the worker at phone width and confirms that refreshing notes preserves a draft.

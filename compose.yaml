@@ -10,7 +10,7 @@ services:
   api:
     build: .
     depends_on: [redis]
-    image: cortex-memory:0.8
+    image: cortex-memory:0.9
     restart: unless-stopped
     environment:
       CORTEX_HOST: ${CORTEX_HOST:-localhost}

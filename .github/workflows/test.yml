@@ -40,7 +40,7 @@ jobs:
 
       - run: docker compose config -q
       - run: python -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-      - run: docker build --network=none -t cortex-memory:0.8 .
+      - run: docker build --network=none -t cortex-memory:0.9 .
       - run: docker compose up -d --no-build --wait --wait-timeout 100
       - run: python deploy/smoke.py --restart
       - if: always()

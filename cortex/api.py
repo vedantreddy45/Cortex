@@ -145,6 +145,7 @@ def create_app(
     mode="local",
     host=None,
     redis_url=None,
+    background=None,
 ):
     if (
         isinstance(database, str)
@@ -155,6 +156,8 @@ def create_app(
     if mode not in {"local", "accounts", "production"}:
         raise ValueError("Unknown CORTEX_MODE.")
     shared = mode != "local"
+    if background is not None and shared:
+        raise ValueError("Only single-user local mode can run the sync worker.")
     secure = mode == "production"
     if secure and (not host or "*" in host or "/" in host):
         raise ValueError("Set CORTEX_HOST to the production hostname.")
@@ -168,15 +171,24 @@ def create_app(
             app.state.accounts = Accounts(database)
             app.state.keys = Keys(database)
         temporary = attach(app.state.memory, redis_url) if redis_url else None
+        app.state.worker = None
+        if background is not None:
+            # Lazy import keeps the server-only Docker image independent of the SDK.
+            from .background import Worker
+
+            app.state.worker = Worker(app.state.memory, background)
+            app.state.worker.start()
         try:
             yield
         finally:
+            if app.state.worker:
+                app.state.worker.stop()
             if temporary:
                 temporary.client.close()
 
     app = FastAPI(
         title="Cortex",
-        version="0.8.0",
+        version="0.9.0",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -344,6 +356,24 @@ def create_app(
 
     api = APIRouter(prefix="/v1/{profile}")
 
+    def current_worker(profile):
+        worker = app.state.worker
+        if worker and worker.profile == profile:
+            return worker
+        return None
+
+    @api.get("/background")
+    def sync_status(profile: Scoped):
+        worker = current_worker(profile)
+        return worker.status() if worker else {"state": "off"}
+
+    @api.post("/background/{action}")
+    def sync_control(profile: Scoped, action: Literal["pause", "resume", "now"]):
+        worker = current_worker(profile)
+        if not worker:
+            raise HTTPException(404, "Background sync is off for this notebook.")
+        return worker.command(action)
+
     @app.exception_handler(Unavailable)
     async def unavailable(request, exc):
         return JSONResponse(
@@ -507,6 +537,11 @@ def create_app(
 
 
 mode = os.getenv("CORTEX_MODE", "local")
+settings = None
+if mode == "local" and os.getenv("CORTEX_SYNC_PROFILE"):
+    from .background import Settings
+
+    settings = Settings.from_env()
 app = create_app(
     configured("data/cortex.sqlite" if mode == "local" else "data/accounts.sqlite"),
     os.getenv("CORTEX_KEY"),
@@ -514,4 +549,5 @@ app = create_app(
     mode,
     os.getenv("CORTEX_HOST"),
     os.getenv("CORTEX_REDIS_URL"),
+    background=settings,
 )

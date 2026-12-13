@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Cortex-0.9.0"
+NAME = "Cortex-0.10.0.dev1"
 # Never recursively archive the project. It can contain real notebooks and keys.
 FILES = [
     ".gitignore",
@@ -51,6 +51,12 @@ FILES = [
     "docs/WORKFLOW.md",
     "tests/test_redis.py",
     "cortex/intelligence.py",
+    "cortex/journey.py",
+    "typescript/cortex.ts",
+    "typescript/test.mjs",
+    "typescript/integration.mjs",
+    "tests/test_typescript.py",
+    "tests/test_journey.py",
     "cortex_sdk/__init__.py",
     "cortex_sdk/client.py",
     "cortex_sdk/server.py",
@@ -58,6 +64,8 @@ FILES = [
     "benchmarks/__init__.py",
     "benchmarks/results.json",
     "benchmarks/run.py",
+    "benchmarks/longitudinal.py",
+    "tests/test_longitudinal.py",
     "benchmarks/README.md",
     "benchmarks/cases.json",
     "deploy/Caddyfile",

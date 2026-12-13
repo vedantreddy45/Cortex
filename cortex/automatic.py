@@ -145,6 +145,9 @@ def decide(fact, rows, conflict):
     return "review", None
 
 
+COMPLETED = "agent · completed · turn "
+
+
 def observe(memory, profile, messages, *, event_id=None, dry_run=False):
     """Apply one new event atomically. No raw transcript is persisted."""
     facts = candidates(messages)
@@ -196,13 +199,26 @@ def observe(memory, profile, messages, *, event_id=None, dry_run=False):
             decision = {
                 "turn": turn,
                 "action": action,
+                "reason": {
+                    "skip": "The same fact is already active.",
+                    "update": "An explicit change matches one existing fact.",
+                    "add": "A new or additional fact can stand alone.",
+                    "review": (
+                        "Different values in this batch."
+                        if conflict
+                        else "No unambiguous change was established."
+                    ),
+                }[action],
                 "text": fact.text,
                 "kind": fact.kind,
             }
             if target:
                 decision.update(id=target["id"], version=target["version"])
             if not dry_run and action in {"add", "update"}:
-                item = {"source": f"agent · turn {turn}"}
+                # Preserve the distinction between finishing a subject and
+                # simply switching subjects, without saving a transcript.
+                prefix = COMPLETED if fact.old and target else "agent · turn "
+                item = {"source": f"{prefix}{turn}"}
                 if target:
                     item.update(
                         replace_id=target["id"], expected_version=target["version"]

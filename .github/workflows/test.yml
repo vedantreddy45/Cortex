@@ -23,6 +23,11 @@ jobs:
       CORTEX_TEST_REDIS_URL: redis://127.0.0.1:6379/0
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test typescript/test.mjs
+      - run: npx --yes --package typescript@5.9.3 tsc --strict --noEmit --target es2022 typescript/cortex.ts
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
@@ -40,7 +45,7 @@ jobs:
 
       - run: docker compose config -q
       - run: python -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-      - run: docker build --network=none -t cortex-memory:0.9 .
+      - run: docker build --network=none -t cortex-memory:0.10-dev .
       - run: docker compose up -d --no-build --wait --wait-timeout 100
       - run: python deploy/smoke.py --restart
       - if: always()

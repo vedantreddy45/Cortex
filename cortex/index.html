@@ -391,6 +391,13 @@
     #digestResult article {
       padding: 6px 0;
     }
+    #studio {margin: 16px 0; padding: 16px; background: #fff; border-radius: 14px;}
+    #studio .tools, #findings > div {margin-top: 14px}
+    #trial {flex: 1 1 250px; min-width: 0}
+    #nodeMap > div {position:relative; height:310px; border-radius:16px; background:#edf6f2; margin:16px 0 4px}
+    #nodeMap svg {width:100%; height:100%}
+    #nodeMap button {position:absolute; transform:translate(-50%,-50%); max-width:26%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-radius:20px}
+    #nodeMap button:first-of-type {background:#18574a; color:white}
   </style>
   <form id="login" hidden>
     <h2>Sign in to Cortex</h2>
@@ -493,6 +500,31 @@
         <p id="deadline" role="status"></p>
         <ol id="recent"></ol>
       </details>
+      <details id="studio">
+        <summary>Memory lab · Journey, decisions and search</summary>
+        <div class="tools">
+          <button id="journey">Learning journey</button>
+          <button id="analytics">Notebook statistics</button>
+          <small>Journey uses the digest token budget.</small>
+        </div>
+        <details id="settings">
+          <summary>Model settings for this page</summary>
+          <div class="tools">
+            <label>Extraction <select id="extractModel"></select></label>
+            <label>Ranking <select id="rankModel"></select></label>
+            <label>Cutoff <input id="minimumScore" type="number" min="0" max="1" step=".05" required /></label>
+            <button id="configure">Apply</button>
+          </div>
+          <small>Applies to conversation previews and search. Automatic writes still use conservative rules.</small>
+        </details>
+        <form id="experiment" class="tools">
+          <input id="trial" aria-label="Test a turn or query" placeholder="Try a user statement or search query" maxlength="800" autocomplete="off" required />
+          <button id="inspect">Inspect without saving</button>
+          <button id="compare">Compare search methods</button>
+        </form>
+        <small>Inspection checks current memory. Search uses your selected cutoff and date.</small>
+        <div id="findings" aria-live="polite"></div>
+      </details>
       <div class="labrow">
         <details id="digestPanel">
           <summary>Memory digest</summary>
@@ -533,6 +565,7 @@
             <button>Trace path</button>
           </form>
           <div id="pathResult" aria-live="polite"></div>
+          <div id="nodeMap"></div>
           <div id="links"></div>
         </details>
       </div>
@@ -958,6 +991,7 @@
       $("scratch").open = false;
       reset();
       setSnapshot(null);
+      $("trial").value = "";
       $("transcript").value = "";
       $("query").value = "What am I learning?";
       $("notes").replaceChildren();
@@ -1141,7 +1175,7 @@
                 ? ""
                 : " · disagreement " + a.disagreement);
             row.append(
-              node("p", msg),
+              node("p", msg + (a.reason ? " · " + a.reason : "")),
               node(
                 "small",
                 "Review this suggestion. Tick and select any replacement yourself.",
@@ -1340,7 +1374,168 @@
 
     // A graph is a list of directed edges. Clicking either endpoint performs a
     // one-hop traversal. Selecting another endpoint lets us explore a second hop.
+    // Invalidate pending reads whenever the profile or historical snapshot changes.
+    let experimentId = 0;
+    function clearExperiment() {
+      experimentId++;
+      $("findings").replaceChildren();
+    }
+    $("settings").ontoggle = () => {
+      // Clone options only after the server has reported available models.
+      for (const [from,to] of [["mode","rankModel"],["method","extractModel"]]) {
+        $(to).replaceChildren(...Array.from($(from).options, o => new Option(o.text,o.value)));
+        $(to).value = $(from).value;
+      }
+      $("minimumScore").value = $("cutoff").value;
+    };
+    $("configure").onclick = () => {
+      if (!$("minimumScore").reportValidity()) return;
+      $("method").value = $("extractModel").value;
+      $("mode").value = $("rankModel").value;
+      $("cutoff").value = $("minimumScore").value;
+      $("cutoff").oninput();
+      clearPreview();
+      clearExperiment();
+      invalidate();
+      $("settings").open = false;
+    };
+    $("trial").oninput = clearExperiment;
+    $("studio").ontoggle = () => { if (!$("studio").open) clearExperiment(); };
+    function experiment(task) {
+      clearExperiment();
+      const request = experimentId;
+      const box = $("findings");
+      box.append(node("small", "Working…"));
+      run(async () => {
+        const output = node("div", "");
+        try {
+          await task(output);
+          if (request === experimentId) box.replaceChildren(output);
+        } catch (error) {
+          if (request === experimentId) box.replaceChildren(node("p", error.message));
+        }
+      });
+    }
+    $("journey").onclick = () => experiment(async out => {
+      const result = await api("journey", "POST", {as_of: asOf, budget: +$("budget").value});
+      out.append(node("p", result.events.length
+        ? result.tokens + " tokens · " + result.omitted + " groups outside budget"
+        : "No study, project or career goals found."));
+      for (const event of result.events) {
+        const card = node("article", "");
+        const evidence = node("details", "");
+        evidence.append(node("summary", "Sources · " + event.sources.length));
+        for (const s of event.sources) {
+          evidence.append(node("p", s.text), node("small",
+            new Date(s.created).toLocaleString() + " · " + s.id.slice(0,8) + " v" + s.version +
+            (s.confirmed_by_version ? " · completion recorded in v" + s.confirmed_by_version : "")));
+        }
+        card.append(node("small", event.status + " · " + event.kind +
+          (event.included ? "" : " · outside budget")), node("p",event.quote), evidence);
+        out.append(card);
+      }
+    });
+    $("analytics").onclick = () => experiment(async out => {
+      const rows = await api("timeline");
+      const topics = new Map();
+      const seen = new Set();
+      let versions = 0;
+      // Timeline is newest first. Count each ID once as of the selected date.
+      for (const row of rows) {
+        if (asOf && row.created > asOf) continue;
+        versions++;
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        topics.set(row.topic, (topics.get(row.topic) || 0) + 1);
+      }
+      out.append(node("p", seen.size + " memories · " + (versions - seen.size) + " earlier versions"));
+      for (const [topic, count] of topics) {
+        const bar = node("meter", "");
+        bar.max = seen.size;
+        bar.value = count;
+        bar.setAttribute("aria-label", topic);
+        out.append(node("small",topic + " · " + count), bar);
+      }
+    });
+    $("experiment").onsubmit = event => {
+      event.preventDefault();
+      const query = $("trial").value.trim();
+      const minimum = +$("cutoff").value;
+      experiment(async out => {
+        if (event.submitter !== $("compare")) {
+          const result = await api("inspect", "POST", {messages:[{role:"user",content:query}]});
+          if (!result.decisions.length) out.append(node("p","No eligible fact. Nothing saved."));
+          for (const d of result.decisions) {
+            out.append(node("strong",d.action + " · " + d.kind),
+              node("p", d.text),node("small", d.reason + (d.id ? " Target " + d.id.slice(0,8) + " v" + d.version : "")));
+          }
+          return;
+        }
+        // One batch uses the same cutoff and query. Times include HTTP and queueing.
+        const modes = Array.from($("mode").options);
+        const snapshot = asOf;
+        const cards = await Promise.all(modes.map(async option => {
+          const card = node("article", "");
+          card.append(node("strong", option.text));
+          const start = performance.now();
+          try {
+            const hits = await api("search","POST",{query, minimum, mode:option.value, limit:3, as_of:snapshot});
+            card.append(node("small"," · " + Math.round(performance.now()-start) + " ms round trip"));
+            if (!hits.length) card.append(node("p","No matches"));
+            for (const hit of hits) {
+              card.append(node("p",hit.score.toFixed(3) + " · " + hit.text),
+                node("small","Meaning " + hit.semantic.toFixed(3) + " · Keyword " + hit.keyword.toFixed(3)));
+              if (hit.rrf !== undefined) card.append(explain(hit));
+            }
+          } catch (error) { card.append(node("p",error.message)); }
+          return card;
+        }));
+        out.append(...cards);
+      });
+    };
+
+    // A keyboard-accessible neighborhood. Select a neighbor to recenter the map.
+    // The full relationship list below remains available for dense graphs.
+    function neighborhood(labels, edges, focus, draw) {
+      const map = $("nodeMap");
+      map.replaceChildren();
+      if (!edges.length) return;
+      const center = focus || edges[0].from;
+      const adjacent = new Set();
+      for (const edge of edges) {
+        if (edge.from === center) adjacent.add(edge.to);
+        if (edge.to === center) adjacent.add(edge.from);
+      }
+      adjacent.delete(center);
+      const visible = [...adjacent].slice(0,8);
+      const plane = node("div","");
+      map.append(plane);
+      const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      svg.setAttribute("viewBox","0 0 100 100");
+      svg.setAttribute("preserveAspectRatio","none");
+      plane.append(svg);
+      function point(id,x,y) {
+        const b = action(labels.get(id),()=>draw(id));
+        b.title = labels.get(id);
+        b.style.left = x+"%";
+        b.style.top = y+"%";
+        plane.append(b);
+      }
+      point(center,50,50);
+      visible.forEach((id,i) => {
+        const angle = i*2*Math.PI/visible.length;
+        const x = 50 + 36*Math.cos(angle), y = 50 + 39*Math.sin(angle);
+        const line = document.createElementNS(svg.namespaceURI,"line");
+        for (const [key,value] of Object.entries({x1:50,y1:50,x2:x,y2:y,stroke:"#61988b","stroke-width":0.45}))
+          line.setAttribute(key,value);
+        svg.append(line);
+        point(id,x,y);
+      });
+      map.append(node("small","Showing " + visible.length + " of " + adjacent.size + " neighbors · Select a node to explore"));
+    }
     function resetGraph() {
+      clearExperiment();
+      $("nodeMap").replaceChildren();
       graphNumber++;
       $("digestResult").replaceChildren();
       $("pathResult").replaceChildren();
@@ -1365,6 +1560,7 @@
         const edges = graph.edges.filter(
           (edge) => !id || edge.from === id || edge.to === id,
         );
+        neighborhood(labels, edges, id, draw);
         $("graphCount").textContent =
           edges.length +
           (edges.length === 1 ? " relationship" : " relationships") +

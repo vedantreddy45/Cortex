@@ -80,6 +80,20 @@ def language_preview(messages, saved):
             quotes.append(
                 {"text": text, "topic": category, "turn": turn, "advice": advice}
             )
+    # Model scores describe one pair at a time. A batch may disagree
+    # with itself even if each sentence looks convincing in isolation.
+    for kind in ("home", "name", "study"):
+        proposals = [
+            (q, fact)
+            for q in quotes
+            if (fact := parse(q["text"])) and fact.kind == kind
+        ]
+        if len({fact.value for _, fact in proposals}) > 1:
+            for quote, _ in proposals:
+                quote["advice"].update(
+                    recommendation="review",
+                    reason="Conflicting candidates in this batch.",
+                )
     return quotes
 
 

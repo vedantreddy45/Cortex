@@ -272,3 +272,28 @@ def test_bad_db_url(monkeypatch):
     monkeypatch.setenv("CORTEX_DATABASE_URL", "bad-address")
     with pytest.raises(ValueError, match="PostgreSQL"):
         configured("data/test.sqlite")
+
+
+def test_inspector_is_always_read_only(server, agent):
+    web, _ = server
+    key = issue(web, "read")["api_key"]
+    client = TestClient(web.app, headers={"Authorization": "Bearer " + key})
+    body = {
+        "messages": [{"role": "user", "content": "I study SQL."}],
+        "dry_run": False,
+        "event_id": "inspection",
+    }
+    assert client.post("/v1/lab/inspect", json=body).json()["dry_run"]
+    assert agent.inspect("I study SQL.")["decisions"][0]["action"] == "add"
+    assert not agent.journey()["events"]
+    assert agent.observe("I study SQL.", event_id="inspection")["decisions"]
+    assert (
+        client.post("/v1/lab/journey", json={}).json()["events"][0]["kind"] == "study"
+    )
+    assert (
+        client.post(
+            "/v1/lab/journey", json={"as_of": "2025-01-01T00:00:00"}
+        ).status_code
+        == 422
+    )
+    assert client.post("/v1/lab/observe", json=body).status_code == 403

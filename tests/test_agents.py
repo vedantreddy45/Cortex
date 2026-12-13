@@ -143,6 +143,7 @@ async def conversation(url):
             "explore_graph",
             "forget",
             "memory_digest",
+            "learning_journey",
             "trace_path",
             "set_priority",
             "jot",
@@ -168,6 +169,7 @@ async def conversation(url):
         assert updated["decisions"][0]["version"] == 2
         assert (await call("recall", query="Mumbai"))["matches"][0]["id"] == mid
         assert (await call("get_context", query="Mumbai"))["ids"] == [mid]
+        assert (await call("learning_journey"))["events"] == []
         assert (await call("memory_digest"))["clusters"] == 1
         assert (await call("trace_path", start="You", relations=["lives in"]))["paths"][
             0

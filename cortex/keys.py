@@ -7,7 +7,15 @@ import time
 from .storage import connect
 
 # Search-like POSTs are read operations. Unknown routes default to requiring write.
-READ_POSTS = {"search", "context", "ask", "trace", "digest"}
+READ_POSTS = {
+    "search",
+    "context",
+    "ask",
+    "trace",
+    "digest",
+    "learning_journey",
+    "inspect_decision",
+}
 
 
 class Keys:

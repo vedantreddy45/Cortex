@@ -19,6 +19,7 @@ def test_direct_writes_protect_notes(tmp_path):
     path = tmp_path / "isolated.sqlite"
     client = Notebook(path)
     note = client.remember("I study statistics.")
+    assert client.journey()["events"][0]["quote"] == note["text"]
     for text in (
         "My password is example",
         "My API key is example",

@@ -18,6 +18,7 @@ from cortex.automatic import observe as apply_turn
 from cortex.engine import Memory, StaleVersion
 from cortex.graph import graph
 from cortex.ingest import PRIVATE
+from cortex.journey import journey
 from cortex_sdk.server import build_server
 
 
@@ -83,6 +84,9 @@ class Notebook:
 
     def context(self, query, *, budget=128, mode="hybrid"):
         return self.memory.context(self.profile, query, budget=budget, mode=mode)
+
+    def journey(self, *, budget=128, as_of=None):
+        return journey(self.memory, self.profile, budget, snapshot(as_of))
 
     def digest(self, *, budget=128, as_of=None):
         return self.memory.digest(self.profile, budget, snapshot(as_of))

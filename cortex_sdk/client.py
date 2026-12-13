@@ -224,6 +224,16 @@ class MemoryClient:
             "POST", "context", json={"query": query, "budget": budget, "mode": mode}
         )
 
+    def journey(self, *, budget=128, as_of=None):
+        """Read study history with original version citations."""
+        return self._request("POST", "journey", json={"budget": budget, "as_of": as_of})
+
+    def inspect(self, text):
+        """Explain a proposed user turn without saving a note or receipt."""
+        return self._request(
+            "POST", "inspect", json={"messages": [{"role": "user", "content": text}]}
+        )
+
     def digest(self, *, budget=128, as_of=None):
         """Consolidate quotes and keep links to their original versions."""
         return self._request("POST", "digest", json={"budget": budget, "as_of": as_of})

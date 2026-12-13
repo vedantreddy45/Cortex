@@ -27,6 +27,7 @@ from .engine import Memory, StaleVersion
 from .graph import graph
 from .ingest import ProviderError, classify_unknown, extract
 from .intelligence import language_preview
+from .journey import journey
 from .keys import READ_POSTS, Keys
 from .storage import configured
 from .temporary import Unavailable, attach
@@ -188,7 +189,7 @@ def create_app(
 
     app = FastAPI(
         title="Cortex",
-        version="0.9.0",
+        version="0.10.0.dev1",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -461,6 +462,20 @@ def create_app(
     @api.post("/context")
     def context(profile: Scoped, q: Context):
         return app.state.memory.context(profile, **q.model_dump())
+
+    @api.post("/journey")
+    def learning_journey(profile: Scoped, body: Digest):
+        return journey(app.state.memory, profile, **body.model_dump())
+
+    @api.post("/inspect")
+    def inspect_decision(profile: Scoped, body: Observation):
+        # Even a request containing dry_run=false cannot persist anything.
+        return observe(
+            app.state.memory,
+            profile,
+            [m.model_dump() for m in body.messages],
+            dry_run=True,
+        )
 
     @api.post("/digest")
     def digest(profile: Scoped, body: Digest):

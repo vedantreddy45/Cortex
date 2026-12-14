@@ -675,7 +675,7 @@
             data-empty="Search to see the closest memories and their scores."
           ></div>
           <small
-            >Ask quotes the closest source at a fixed hybrid cutoff of 0.30.
+            >Ask checks saved evidence and can decline ambiguous questions.
             Search uses your settings above.</small
           >
           <details open>
@@ -1076,8 +1076,8 @@
           node(
             "small",
             response.answer
-              ? "Closest saved answer"
-              : "No reliable match. Try another question.",
+              ? "Supported by saved evidence"
+              : "No clear answer. Search for related notes or review conflicting facts.",
           ),
         );
         response.evidence.forEach((hit, index) => {

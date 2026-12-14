@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from cortex.engine import Memory
+from cortex.grounding import verify
 from cortex.neural import session, tokenizer
 
 # The expected short answer, supporting quote and obsolete value are separate.
@@ -124,6 +125,13 @@ def evaluate():
                         "context": context,
                         "answer": answer,
                         "grade": grade(answer, expected, quote, old, context),
+                        "verified": grade(
+                            verify(question, answer, context),
+                            expected,
+                            quote,
+                            old,
+                            context,
+                        ),
                         "span_checked": grade(
                             check_span(answer, context), expected, quote, old, context
                         ),
@@ -133,6 +141,7 @@ def evaluate():
             unknown = sum(case[1] is None for case in CASES)
             results[mode] = {
                 "scores": dict(counts),
+                "verified_scores": dict(Counter(r["verified"] for r in rows)),
                 "span_checked_scores": dict(Counter(r["span_checked"] for r in rows)),
                 "unknown_cases": unknown,
                 "unsupported_on_unknown": counts["unsupported"] / unknown,

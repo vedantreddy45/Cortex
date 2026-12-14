@@ -212,10 +212,11 @@ def create_app(
                 app.state.worker.stop()
             if temporary:
                 temporary.client.close()
+            app.state.memory.close()
 
     app = FastAPI(
         title="Cortex",
-        version="0.11.0.dev1",
+        version="0.12.0.dev1",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,

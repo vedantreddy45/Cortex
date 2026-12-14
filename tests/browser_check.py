@@ -96,6 +96,10 @@ def check(page):
     page.fill("#query", "Where do I live?")
     page.click("#ask")
     page.locator("#result").get_by_text("I live in Pune.").wait_for()
+    page.fill("#query", "Where was I born?")
+    page.click("#ask")
+    page.locator("#result").get_by_text("No clear answer.", exact=False).wait_for()
+    assert not page.locator("#result article").count()
     page.select_option("#method", "flan")
     page.fill("#transcript", "User: I live in Mumbai.")
     page.click("#preview")
@@ -114,6 +118,10 @@ def check(page):
         "button"
     ).click()
     page.locator("#result").get_by_text("I live in Pune.").wait_for()
+    page.fill("#query", "Where was I born?")
+    page.click("#ask")
+    page.locator("#result").get_by_text("No clear answer.", exact=False).wait_for()
+    assert not page.locator("#result article").count()
     page.click("#now")
     page.get_by_text("No match.", exact=False).wait_for()
     with page.expect_download() as exported:

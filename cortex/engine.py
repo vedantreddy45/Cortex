@@ -9,6 +9,7 @@ import numpy as np
 
 from . import migrations, storage
 from .encoder import Encoder
+from .index import SQLiteIndex
 from .ingest import topic
 
 
@@ -108,6 +109,16 @@ class Memory:
                 )
             db.executescript(schema)
             migrations.migrate(db)
+        self.index = None if self.pg else SQLiteIndex(self.path)
+
+    def close(self):
+        if self.index is not None:
+            self.index.close()
+
+    def search_rows(self, profile, as_of=None):
+        if self.index is not None and as_of is None:
+            return self.index.get(profile, words).rows
+        return self._active(profile, as_of)
 
     def connect(self):
         return storage.connect(self.path)
@@ -320,6 +331,20 @@ class Memory:
             return advanced(self, profile, query, limit, minimum, as_of, mode)
         query_vector = self.query_vector(profile, query)
         terms = words(query)
+        if self.index is not None and as_of is None:
+            snapshot = self.index.get(profile, words)
+            return [
+                public(row)
+                | {
+                    "score": score,
+                    "semantic": semantic,
+                    "keyword": keyword,
+                    "shared": shared,
+                }
+                for row, score, semantic, keyword, shared in snapshot.rank(
+                    query_vector, terms, mode, minimum, limit
+                )
+            ]
         matches = []
         if self.pg and as_of is None:
             # PostgreSQL computes cosine distance in the database. Hybrid
@@ -384,10 +409,46 @@ class Memory:
         }
 
     def answer(self, profile, query, as_of=None):
-        # An extractive answer has an exact, inspectable citation. A cutoff
-        # reduces weak matches but cannot guarantee that the quote answers it.
-        hits = self.search(profile, query, limit=3, minimum=0.30, as_of=as_of)
-        return {"answer": hits[0]["text"] if hits else None, "evidence": hits}
+        from . import grounding
+
+        query = clean(query)
+        if grounding.slot(query):
+            # Inspect every possible answer, including conflicts below top-k.
+            # Score only matching quotes from this same snapshot.
+            if self.index is not None and as_of is None:
+                snapshot = self.index.get(profile, words)
+                rows, attributes = snapshot.rows, snapshot.attributes
+            else:
+                rows = self._active(profile, as_of)
+                attributes = grounding.facts(rows)
+            choices = grounding.select(query, attributes)
+            hits = []
+            if choices:
+                vector = self.query_vector(profile, query)
+                terms = words(query)
+                for i, _ in choices:
+                    row = rows[i]
+                    semantic = float(
+                        np.clip(
+                            vector @ np.frombuffer(row["vector"], dtype="<f4"), -1, 1
+                        )
+                    )
+                    shared = terms & words(row["text"])
+                    kw = len(shared) / max(1, len(terms))
+                    hits.append(
+                        public(row)
+                        | {
+                            "score": round(0.8 * semantic + 0.2 * kw, 5),
+                            "semantic": round(semantic, 5),
+                            "keyword": round(kw, 5),
+                            "shared": sorted(shared),
+                        }
+                    )
+                hits.sort(key=lambda h: -h["score"])
+        else:
+            ranked = self.search(profile, query, limit=3, minimum=0.30, as_of=as_of)
+            hits = [h for h in ranked if grounding.compatible(query, h, words)]
+        return {"answer": hits[0]["text"] if hits else None, "evidence": hits[:3]}
 
     def timeline(self, profile, *, curated=False):
         with self.connect() as db:

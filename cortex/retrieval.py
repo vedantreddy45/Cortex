@@ -77,7 +77,7 @@ def fuse(candidates):
 
 
 def advanced(memory, profile, query, limit, minimum, as_of, mode):
-    rows = memory._active(profile, as_of)
+    rows = memory.search_rows(profile, as_of)
     if not rows:
         return []
     original = memory.query_vector(profile, query)

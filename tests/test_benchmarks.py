@@ -12,6 +12,11 @@ def test_generator_and_closed_answers():
             == sum(result["span_checked_scores"].values())
             == len(CASES)
         )
+        assert result["verified_scores"].get("unsupported", 0) == 0
+        assert result["verified_scores"]["abstained"] == result["unknown_cases"]
+        assert result["verified_scores"].get("grounded", 0) >= result[
+            "span_checked_scores"
+        ].get("grounded", 0)
         assert 0 <= result["unsupported_on_unknown"] <= 1
         assert all(
             "I live in Rome." not in row["context"] for row in result["examples"]

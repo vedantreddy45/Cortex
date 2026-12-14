@@ -323,7 +323,9 @@ def test_consolidation_roundtrip(server, agent):
         reader.post("/v1/lab/resolutions", json={"keep": new, "hide": old}).status_code
         == 403
     )
+    assert agent.ask("Where do I live?") == {"answer": None, "evidence": []}
     choice = agent.resolve(new, old)
+    assert agent.ask("Where do I live?")["answer"] == new["text"]
     for city in ("Rome", "Oslo"):
         assert (
             agent.observe(f"I moved to {city}.")["decisions"][0]["action"] == "review"

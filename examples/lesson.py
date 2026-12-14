@@ -7,9 +7,9 @@ from cortex.engine import Memory
 
 with TemporaryDirectory() as folder:
     memory = Memory(Path(folder) / "lesson.sqlite")
-    memory.save("student", "I'm studying recurrent neural networks (RNNs).")
-    memory.save("student", "I prefer coding in Python.")
-    question = "What am I learning?"
+    memory.save("student", "My favorite sport is badminton.")
+    memory.save("student", "I live in Pune.")
+    question = "Which game do I enjoy?"
     print(question)
     for mode in ("keyword", "semantic", "hybrid"):
         print("\n", mode)

@@ -1,4 +1,4 @@
-# From RNNs to an AI memory engine
+# How an AI memory engine works
 
 Start with one question. If I stop a program, how can it still remember what I told it yesterday?
 
@@ -6,21 +6,21 @@ You can do one section at a time. Each section has an experiment and an expected
 
 ## 1 · See the problem before reading code
 
-Open the lab and load the four examples in Practice. These are fictional practice facts. Ask **What am I learning?** Try the original three search methods at a cutoff of 0.25.
+In an empty **Practice** notebook, save “My favorite sport is badminton.” and “I live in Pune.” Enter **Which game do I enjoy?** and click **Search**. Keep the cutoff at 0.25 and try three methods.
 
-- Keyword search looks for the term “learning”. The RNN note contains “studying”. No match survives.
-- Meaning search returns the RNN sentence. A neural network gave the two sentences similar representations.
-- Hybrid combines both signals. Inspect the numbers on the card.
+- **Keywords only** finds no match. Neither note contains “game” or “enjoy”.
+- **Meaning only** finds the badminton note because “game” and “sport” have related meanings.
+- **Hybrid** combines both signals. Inspect the scores on the result card.
 
 Now stop the server with Ctrl+C. Run ./run.sh again and refresh. The notes remain because SQLite saved them on disk. The search model itself has learned nothing new.
 
 **Check yourself.** Which part remembers the exact words? SQLite. Which part helps recognize a paraphrase? MiniLM.
 
-## 2 · Connect it to your RNN work
+## 2 · How does Cortex recognize similar sentences?
 
-In a basic RNN, each step combines the current input with the previous hidden state. You may have used the last hidden state as a summary of a sequence. That state can disappear when a program ends unless you explicitly save it.
+“I study Spanish” and “I am learning Spanish” express the same idea in different words. To compare their meanings, Cortex uses a model called MiniLM to turn each sentence into a list of numbers called an **embedding**.
 
-MiniLM is a transformer. It uses attention so a token can use information from other tokens in the sentence. Our code takes its output vector for each token and averages them. This produces one vector called a sentence embedding. We save that vector alongside the original sentence. The model weights stay fixed.
+MiniLM breaks the sentence into small pieces called **tokens**. A mechanism called **attention** lets each token use context from the others. Cortex averages the resulting token vectors and scales the result to length one. SQLite stores that vector alongside the original sentence. Saving a note leaves the model weights unchanged.
 
 Read [Encoder.encode](../cortex/encoder.py) from top to bottom.
 
@@ -37,8 +37,8 @@ Try the following in a Python shell opened with `.venv/bin/python`.
 from cortex.encoder import Encoder
 
 encoder = Encoder()
-a = encoder.encode("I study neural networks.")
-b = encoder.encode("I am learning about neural nets.")
+a = encoder.encode("I study Spanish.")
+b = encoder.encode("I am learning Spanish.")
 c = encoder.encode("My bicycle has a flat tire.")
 print(a.shape, a @ a, a @ b, a @ c)
 ```
@@ -51,7 +51,7 @@ Run `.venv/bin/python -m examples.lesson`. Open [the example](../examples/lesson
 
 In [Memory.search](../cortex/engine.py), the engine embeds the question once. It loads each active note's vector and compares the two. The keyword score is the fraction of distinct remaining question words also found in the sentence.
 
-For the RNN question on this machine, the meaning score was about 0.446 and keyword overlap was 0. Hybrid gave 0.8 × 0.446 + 0.2 × 0 = 0.357 after rounding. That passes 0.25. It does not mean a 35.7% chance of being true.
+For “Which game do I enjoy?”, the badminton note scored 0.3946 for meaning and 0 for keyword overlap on this machine. Hybrid gives meaning 80% of the weight and keywords 20%. The result is 0.8 × 0.3946 + 0.2 × 0 = **0.31568**, which passes the 0.25 cutoff. This score ranks matches. It cannot establish whether the note is true.
 
 **Experiment.** Select Hybrid in Practice. Ask “Where is my home?” The Pune note scored about 0.204 here. Lower the cutoff from 0.25 to 0.20. Now try asking an unrelated question and lowering the cutoff to zero. You can get irrelevant answers even from a correctly functioning search engine.
 

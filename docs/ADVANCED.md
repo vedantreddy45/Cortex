@@ -2,9 +2,11 @@
 
 Continue here after [the introductory lessons](LEARN.md). Run `.venv/bin/python -m examples.release_demo` before opening the source. It builds five notes in a temporary database, prints a recommendation, compares methods and traces a graph path. No real notes change.
 
-## 8 · From an RNN output to an LLM decision
+## 8 · How a language model scores a memory suggestion
 
-Imagine your RNN outputs one number for every possible next token. Before softmax those numbers are **logits**. A larger logit makes that token more likely. FLAN-T5 has an encoder that reads the input and a decoder that predicts tokens. Cortex runs exactly one decoder step.
+Suppose someone says “My bicycle is blue.” Cortex asks a language model called FLAN-T5 whether the speaker shared a personal fact. How does the model weigh “yes” against “no”?
+
+The **encoder** reads the input. The **decoder** assigns a score to each possible next token, a small piece of text. These raw scores are called **logits**. For this decision, Cortex uses just the first decoding step and compares four ways to answer.
 
 Read [yes_score](../cortex/neural.py). The input has shape 1 × T. The encoder emits one hidden vector per input token. The decoder starts with token ID 0. We take its logits at the first output position, keep four token IDs for Yes, yes, No and no, subtract their maximum to avoid overflow, exponentiate and divide the sum for Yes by the sum for all four.
 

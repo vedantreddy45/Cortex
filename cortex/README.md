@@ -45,9 +45,11 @@ Without a snapshot, _active selects current rows. With a timestamp, it groups ve
 
 A snapshot means “what was recorded by this time?” It cannot infer the actual day you moved house from a sentence. The browser preserves the full timestamp returned by the server.
 
-## 5. Why quote rather than generate?
+[The SQLite index](index.py) watches commits through a dedicated read-only connection. It caches up to eight profiles and 10,000 rows in total. Historical reads bypass that cache. The current search path uses a keyword index and batched vector comparisons, then rechecks the finalists with scalar scoring to preserve rounded ties.
 
-answer takes the best hybrid result above the 0.30 floor, or returns null if the list is empty. Each evidence item includes text, source, ID, version, timestamp and scores. Similar sentences can disagree. Check the citation before trusting the match.
+## 5. How does Ask check a quote?
+
+The default Search minimum is 0.25. Ask handles recognized questions by looking for a matching subject and detail across the selected notebook. If the values disagree or the detail is missing, it returns no answer. For other questions it checks up to three hybrid candidates scoring at least 0.30. A successful answer quotes the source. Try asking about a cat after saving only a dog’s name. Each evidence item includes text, source, ID, version, timestamp and scores. Similar sentences can disagree. Check the citation before trusting the match.
 
 context is for developers building a separate assistant. It tries whole notes in score order, skipping any note that exceeds the remaining budget. This is a greedy algorithm. It can miss a better combination of shorter notes. Count tokens again with the target assistant's tokenizer.
 

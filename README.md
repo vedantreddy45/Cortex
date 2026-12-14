@@ -1,13 +1,13 @@
 <div align="center">
 
 # Cortex
-**A memory engine for AI agents · local or self-hosted**
+**A memory engine for AI agents · local study project**
 
 Save a fact. Ask in different words. See the sentence behind the answer.
 
-[Quick start](#quick-start) · [Complete workflow](docs/WORKFLOW.md) · [Architecture](#architecture) · [Screenshots](#screenshots) · [18 lessons](docs/LEARN.md) · [Background sync](docs/BACKGROUND.md) · [Lab manual](GUIDE.md)
+[Quick start](#quick-start) · [Complete workflow](docs/WORKFLOW.md) · [Architecture](#architecture) · [Screenshots](#screenshots) · [Study guide](docs/LEARN.md) · [Measured results](#measured-results) · [Background sync](docs/BACKGROUND.md) · [Lab manual](GUIDE.md)
 
-<sub>v0.9.0 &nbsp; · &nbsp; Python 3.14 &nbsp; · &nbsp; FastAPI &nbsp; · &nbsp; SQLite or PostgreSQL + pgvector &nbsp; · &nbsp; Redis (optional) &nbsp; · &nbsp; ONNX Runtime</sub>
+<sub>v0.12.0.dev1 &nbsp; · &nbsp; Python 3.14 &nbsp; · &nbsp; FastAPI &nbsp; · &nbsp; SQLite or PostgreSQL + pgvector &nbsp; · &nbsp; Redis (optional) &nbsp; · &nbsp; ONNX Runtime</sub>
 
 </div>
 
@@ -46,7 +46,35 @@ Open [the memory lab](http://127.0.0.1:8000) and choose an empty **Practice** no
 
 For a repeatable demo without saving anything to your notebook, open a second terminal in the project folder and run `.venv/bin/python -m examples.release_demo`. Stop the server with Ctrl+C.
 
-## New in v0.9 · Watch two local apps stay in sync
+## Try the latest build
+
+**Status** · The development build runs locally. Public hosting is on hold. [The v0.12 checks](https://github.com/vedantreddy45/Cortex/actions/runs/49237865458) passed, including the container restart test. Those checks cover the lab setup. Public deployment would still need a separate security and operations review.
+
+### Can Cortex tell when it lacks an answer?
+
+In **Practice**, save just one sentence in an empty notebook, **My dog is called Milo.**
+
+| Try **Ask** | Expected result |
+|---|---|
+| What is my dog's name? | “My dog is called Milo.” with its source |
+| What is my cat's name? | No clear answer |
+| What is my pet's name? | The dog quote, while it is the only pet name |
+
+Now save **My cat is called Luna.** and repeat the last question. Two different names fit, so Cortex declines to choose. Ask about the cat specifically to get Luna.
+
+**Search** helps you explore related notes. **Ask** checks whether a quote supports the question. For recognized questions it checks the requested detail across the notebook, including conflicting answers. Other questions use ranked candidates and more general checks. Both paths can miss an unfamiliar paraphrase.
+
+### What changed since v0.9?
+
+| Build | Experiment | Code to read |
+|---|---|---|
+| v0.10 | Open **Memory lab**, inspect a proposed change without saving it, compare five search methods, then explore the learning journey and graph. | [Journey](cortex/journey.py) · [TypeScript client](typescript/cortex.ts) |
+| v0.11 | Save two different current cities. Open **Review saved facts**, choose the current one, then undo the choice. Both originals stay in history. | [FLAN review](cortex/consolidation.py) · [Python and MCP tools](cortex_sdk/README.md) |
+| v0.12 | Try the pet example above. Edit a saved note and search again to check that the updated version appears. | [Evidence checks](cortex/grounding.py) · [SQLite index](cortex/index.py) |
+
+The optional Compose setup adds scheduled local backups, account request limits and a [monitoring dashboard](deploy/README.md#local-monitoring-and-backups). The quick start runs without Docker.
+
+## Watch two local apps stay in sync
 
 After the quick start, try a complete round trip using fictional data.
 
@@ -81,20 +109,29 @@ Planning a picnic? Save a long-term preference in the notebook and put “Meet a
 ```mermaid
 flowchart TB
     UI["Browser"] --> API["FastAPI"]
-    Agent["Agent via MCP"] --> SDK["Python SDK"] --> API
+    Agent["Agent via HTTP-backed MCP"] --> SDK["Python SDK"] --> API
+    TS["TypeScript client"] --> API
     API --> Write["Save or update a fact"]
     API --> Read["Ask a question"]
     Write --> Review["Check duplicates and versions"]
     Review --> Embed["MiniLM creates a vector"]
     Embed --> DB[("SQLite or PostgreSQL with pgvector")]
     Device[Local SQLite notebook] <-->|Manual or local background sync| API
-    DB --> Rank["Rank matching notes"]
+    DB --> Index["SQLite snapshot or database query"]
+    Index --> Rank["Rank matching notes"]
     API -. temporary notes .-> Redis[("Redis · optional")]
     Read -. reuse query vector .-> Redis
-    Read --> Rank
+    Read --> Kind{"Recognized detail?"}
+    Kind -->|Yes| Check["Check all matching facts"]
+    Index --> Check
+    Kind -->|No| Rank
     DB --> Graph["Build links from sentences"]
     Graph -. optional .-> Rank
-    Rank --> Answer["Return a quote, source and score"]
+    Rank --> Filter["Check relevance and evidence"]
+    Filter --> Enough{"Clear support?"}
+    Check --> Enough
+    Enough -->|Yes| Answer["Return a quote with evidence"]
+    Enough -->|No| Abstain["No clear answer"]
     classDef storage fill:#134e40,color:#fff,stroke:#134e40
     classDef result fill:#dff5be,color:#133b30,stroke:#6c9957
     class DB storage
@@ -116,7 +153,35 @@ These examples use fictional data from [automated browser tests](tests/browser_c
 | [View the memory digest](docs/ranking.png) | [View the graph](docs/graph.png) |
 | Five notes form four groups. The original quotes remain available. | One sentence supports two links — **You → Cortex → Python**. |
 
+## Measured results
+
+**How fast was retrieval?** We ran the same local SQLite workload on v0.11 and v0.12 with 1,000 fictional notes, 16 concurrent clients and 1,200 HTTP requests, including 60 writes. All requests succeeded in both runs. The benchmark raises the rate limit for this temporary server.
+
+| Measurement | v0.11 | v0.12 |
+|---|---:|---:|
+| Successful requests per second | 25.07 | 200.78 |
+| Median response time | 625 ms | 80 ms |
+| 95th percentile response time | 1,017 ms | 108 ms |
+
+The 95th percentile means 95% of requests completed in that time or less. SQLite search reuses an in-memory snapshot while the database stays unchanged. NumPy compares many vectors together. A committed change invalidates the snapshot on the next lookup. These figures describe one machine and workload.
+
+**How often did Cortex guess?** On [12 question pairs](benchmarks/contrast.py), each saved fact supported one question and left the other unanswered. Both versions answered all 12 supported questions correctly. Unsupported answers fell from **8 to 0**. On a separate 20-question set, both versions got 19 right. The newer build recovered the home-city question and missed a bread paraphrase.
+
+The [FLAN experiment](benchmarks/hallucinations.py) separately tests generated answers. With advanced retrieval, checking the requested relationship reduced unsupported answers from 1 to 0 on six unknowns compared with checking words alone. Four of six supported answers passed both checks. The other two were missed. These small examples cannot establish a general hallucination rate.
+
+Run the experiments from the repository root after setup. They use disposable notebooks.
+
+```bash
+.venv/bin/python -m benchmarks.contrast
+.venv/bin/python -m benchmarks.hallucinations
+.venv/bin/python -m benchmarks.load --notes 1000 --requests 1200 --workers 16
+```
+
+[Explore the benchmark methods](benchmarks/README.md) and [the edge cases](tests/test_retrieval_guard.py).
+
 ## Which search method worked best?
+
+The table below records the **v0.6 retrieval experiment**. It measures individual searches on a tiny dataset. The newer load test above includes concurrent HTTP traffic and writes.
 
 We tested 20 questions with an answer and 8 with no answer. A false match means Cortex returned a note when it should have returned nothing.
 
@@ -145,6 +210,6 @@ Hybrid stayed fast and avoided false matches on this small, hand-written set. Tr
 
 ## Keep your notebook private
 
-The default app is for one person on this computer. Its SQLite file is unencrypted. Use fictional notes while experimenting. Keep databases, exported histories, backups, credentials and local agent settings out of Git. Review screenshots before sharing them.
+Local backup files can retain earlier versions after a deletion. Protect them like the live notebook. The default app is for one person on this computer. Its SQLite file is unencrypted. Use fictional notes while experimenting. Keep databases, exported histories, backups, credentials and local agent settings out of Git. Review screenshots before sharing them.
 
 For separate logins, follow the [accounts exercise](GUIDE.md#try-accounts-and-the-knowledge-graph). Read the [deployment guide](deploy/README.md) before exposing a service. See [limitations](GUIDE.md#boundaries) and [release notes](CHANGELOG.md).

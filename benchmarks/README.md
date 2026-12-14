@@ -1,3 +1,16 @@
+# Cortex experiments
+
+Run these from the repo root after the first local setup. The commands below use synthetic data and print their results.
+
+| Question | Command | Read the result |
+|---|---|---|
+| Does changing the subject fool Ask? | `.venv/bin/python -m benchmarks.contrast` | Read correct answers and unsupported answers together. Silence on every question would score zero correct. |
+| Does FLAN invent answers? | `.venv/bin/python -m benchmarks.hallucinations` | Compare raw, word-span and relationship checks for each retrieval mode. Strict grading can miss valid paraphrases. |
+| Does an old answer return after a correction? | `.venv/bin/python -m benchmarks.longitudinal` | Compare retrieval with append-only and recent-note baselines across 30 sessions. Token counts use MiniLM. Cost depends on the price you supply. |
+| What happens under concurrent traffic? | `.venv/bin/python -m benchmarks.load --notes 1000 --requests 1200 --workers 16` | The temporary loopback server handles a write every 20 requests. Compare HTTP failures, successful requests per second and p95 together. |
+
+See [the v0.12 run](../README.md#measured-results). The earlier report below measures a different workload.
+
 # Retrieval report · v0.6
 
 **Question.** Given a small personal notebook, which method retrieves a correct note and which method knows when to return nothing?

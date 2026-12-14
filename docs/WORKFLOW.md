@@ -1,4 +1,6 @@
-# Cortex v0.7 · How an AI assistant remembers
+# Cortex v0.12 · How an AI assistant remembers
+
+[Try the v0.12 evidence and speed experiments](../README.md#measured-results).
 
 **Using v0.9?** [Lesson 18](BACKGROUND.md) adds a worker for two apps on this computer.
 
@@ -264,7 +266,7 @@ for note in ["I live in Mumbai.", "I enjoy badminton."]:
 
 Predict the order before running it. A higher similarity means the model finds the texts more closely related. A score of 0.8 does not mean that the statement has an 80% chance of being true.
 
-The default search minimum is 0.25. The separate `ask` operation uses hybrid search with a 0.30 minimum and returns the best quote with up to three pieces of evidence. If nothing passes, its answer is empty. A related quote can still be wrong, so inspect the source.
+The default Search minimum is 0.25. Ask handles recognized questions by looking for a matching subject and detail across the selected notebook. If the values disagree or the detail is missing, it returns no answer. For other questions it checks up to three hybrid candidates scoring at least 0.30. A successful answer quotes the source. Try asking about a cat after saving only a dog’s name.
 
 ## 11. Compare five search methods
 
@@ -472,7 +474,7 @@ flowchart TD
     LocalEngine --> Private[(Separate private notebook)]
 ```
 
-The HTTP-backed server offers 14 tools. The direct Codex adapter offers the first 11 and opens a separate SQLite notebook. **The two notebooks do not synchronize.** An agent chooses when to call a tool. Cortex does not monitor every chat in the background.
+The HTTP-backed server offers 20 tools. The direct Codex adapter offers 17 tools without Redis threads and opens a separate SQLite notebook. **The two notebooks do not synchronize.** An agent chooses when to call a tool. Cortex does not monitor every chat in the background.
 
 | MCP tool | Purpose |
 |---|---|
@@ -487,6 +489,12 @@ The HTTP-backed server offers 14 tools. The direct Codex adapter offers the firs
 | `trace_path` | Follow a sequence of relationships |
 | `memory_digest` | Group related facts |
 | `set_priority` | Change one version's ranking preference |
+| `learning_journey` | Reconstruct study, goal and project history |
+| `consolidated_memory` | Read a FLAN digest with disputed facts separated |
+| `review_memories` | Compare possible duplicates and conflicts |
+| `resolve_memories` | Apply a confirmed choice to two versions |
+| `memory_choices` | List local choices and undo tokens |
+| `undo_memory_choice` | Restore a hidden quote after confirmation |
 | `jot` | Append to a temporary Redis thread |
 | `recent` | Read a temporary thread |
 | `clear_recent` | Clear one thread after confirmation |

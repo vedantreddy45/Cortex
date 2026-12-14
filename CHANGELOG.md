@@ -1,5 +1,20 @@
 # Release notes
 
+## 0.12.0.dev1 · Evidence and retrieval speed
+
+- Ask checks supported details and can abstain when facts disagree. SQLite reuses a bounded search index and invalidates it after commits.
+- Added [paired questions](benchmarks/contrast.py) and a relationship check for generated answers. [Measurements and limits](README.md#measured-results).
+
+## 0.11.0.dev1 · Review and operations
+
+- Added reversible, version-checked choices for duplicates and conflicting facts. FLAN suggestions require review.
+- Added migrations, request limits, scheduled backups, local monitoring, HTTP load testing and a generative evaluation.
+
+## 0.10.0.dev1 · Memory lab
+
+- Added cited learning journeys, the decision inspector, search comparisons, notebook statistics, model settings, graph navigation and a TypeScript client.
+- Added repeated-session tests comparing current facts with older memory strategies.
+
 ## 0.9.0 · Automatic local sync
 
 - Added an opt-in worker for one previously paired single-user SQLite notebook and a loopback accounts app. Default behaviour remains offline.

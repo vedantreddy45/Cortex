@@ -50,7 +50,7 @@ export COMPOSE_FILE=compose.yaml:compose.postgres.yaml
 export COMPOSE_PROJECT_NAME=cortexpg
 export CORTEX_HTTP_PORT=28080 CORTEX_HTTPS_PORT=28443
 .venv/bin/python -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-docker build --network=none -t cortex-memory:0.9 .
+docker build --network=none -t cortex-memory:0.12-dev .
 docker compose --env-file data/pg.env up -d --no-build --wait
 docker compose --env-file data/pg.env exec api python -m cortex.accounts create student1
 docker compose --env-file data/pg.env exec -T edge cat /data/caddy/pki/authorities/local/root.crt > deploy/local-root.crt

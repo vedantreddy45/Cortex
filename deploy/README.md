@@ -34,7 +34,7 @@ Use a Linux host with Docker Compose and Python 3.14. First run the model setup 
 ```bash
 python3 setup_model.py
 python3 -m pip download --only-binary=:all: -r requirements.txt -d deploy/wheels
-docker build --network=none -t cortex-memory:0.9 .
+docker build --network=none -t cortex-memory:0.12-dev .
 docker compose -p cortexlab03 config -q
 docker compose -p cortexlab03 up -d --wait --no-build
 COMPOSE_PROJECT_NAME=cortexlab03 python3 deploy/smoke.py
@@ -74,6 +74,12 @@ Use the correct project name for each installation. A reset also re-enables a di
 docker compose -p cortexprod exec api python -m cortex.accounts reset student1
 docker compose -p cortexprod exec api python -m cortex.accounts disable student1
 ```
+
+## Local monitoring and backups
+
+The optional [monitoring overlay](../compose.monitor.yaml) adds Prometheus on the private network and a read-only [Grafana dashboard](http://127.0.0.1:13000) on loopback. It reports request rates, latency, throttling, availability and SQLite backup health. Anyone with access to the local dashboard can see these metrics. The API counts up to 240 authenticated notebook requests per owner per rolling minute by default. A 429 response includes a retry delay.
+
+The base Compose API takes a verified SQLite snapshot at startup when one is due, then daily by default. It retains seven in a separate local volume. The PostgreSQL overlay uses a separate worker with pg_dump and archive validation. Restore into an isolated database with pgvector available. Installing that extension may require a database administrator. Neither setup protects against loss of the machine. The standalone quick start leaves scheduling off by default.
 
 ## Backup and recovery drill
 

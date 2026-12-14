@@ -1,6 +1,6 @@
 # Cortex Python SDK and MCP bridge
 
-Both clients call a running Cortex v0.9 API. Neither opens a SQLite file or loads MiniLM. This keeps authentication, notebook selection, automatic decisions and historical versions consistent with the web app.
+Both clients call a running Cortex v0.12 API. Neither opens a SQLite file or loads MiniLM. This keeps authentication, notebook selection, automatic decisions and historical versions consistent with the web app.
 
 ## Installation
 
@@ -63,7 +63,14 @@ with MemoryClient(profile="lesson_04") as memory:
 | recent | recent | Read a thread and its remaining time |
 | clear_recent | clear_recent | Clear a thread with MCP confirmation |
 | preview | — | Get review-only language model suggestions |
-| ask | — | Return the closest matching quote and evidence through the SDK |
+| ask | — | Return a supported quote or an empty answer |
+| inspect | — | Preview an automatic decision without storing anything |
+| journey | learning_journey | Read the learning timeline with version citations |
+| synthesis | consolidated_memory | Summarize supported facts and flag disagreements |
+| consolidate | review_memories | Preview possible conflicts and duplicates |
+| resolve | resolve_memories | Apply a reviewed choice using both source versions |
+| resolutions | memory_choices | List choices and undo tokens |
+| undo_resolution | undo_memory_choice | Restore a hidden source to current recall |
 
 For an explicit correction use `memory.update(hit["id"], "I study Rust.", expected_version=hit["version"])`. Only call `memory.forget(hit["id"], expected_version=hit["version"])` after a deliberate deletion decision. A stale version raises CortexError with status 409. Check the current history with the user. Never blindly retry a destructive operation. The MCP forget tool additionally requires confirm=true. This flag expresses intent and cannot verify that a human approved it. Configure destructive-tool approval in your host.
 
@@ -130,7 +137,7 @@ Use mode="fusion" for rank fusion without the extra model. A digest may reveal u
 
 The HTTP-backed MCP server adds three tools matching the Python methods `jot(thread, text)`, `recent(thread)` and `clear_recent(thread)`. The MCP clear tool also requires `confirm=true`. Thread names accept 1–48 letters (ASCII), digits, underscores or hyphens. Each note accepts 1–800 characters. A response contains `notes` in insertion order and `remaining_ms`. The empty response has an empty list and zero remaining time.
 
-Read [the example and expiry rules](../docs/REDIS.md). The tools need a Redis-enabled API. An unavailable store returns status 503. The independent, offline Codex adapter keeps its existing 11 tools.
+Read [the example and expiry rules](../docs/REDIS.md). The tools need a Redis-enabled API. An unavailable store returns status 503. The independent, offline Codex adapter exposes 17 tools without Redis threads.
 
 ## Developer access in v0.8
 
